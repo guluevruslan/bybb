@@ -476,7 +476,8 @@ fun diaryView(
             else -> DiaryMealState.EMPTY
         }
         val kcal = mealSummary.eaten.kcalRounded()
-        val summaryText = if (norm != null) {
+        val macrosKnown = mealSummary.eaten.incomplete < mealSummary.entryCount
+        val summaryText = if (macrosKnown) {
             "${kcalText(kcal, language)}, ${macrosText(mealSummary.eaten, language)}"
         } else {
             kcalText(kcal, language)

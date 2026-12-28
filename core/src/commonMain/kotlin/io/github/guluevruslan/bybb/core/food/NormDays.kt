@@ -264,35 +264,17 @@ private fun coversEveryDay(rule: NormDays): Boolean = when (rule) {
 private fun losesEverySharedDay(norms: List<Norm>, other: Norm): Boolean =
     norms.any { norm -> norm.taken > other.taken && coversAllDaysOf(norm.days, other.days) }
 
-private fun rulesOverlap(
-    candidate: NormDays,
-    other: NormDays,
-    isTraining: (LocalDate) -> Boolean,
-    today: LocalDate,
-): Boolean {
-    if (candidate is NormDays.None || other is NormDays.None) return false
-    val candidateWeekdays = weekdaysOf(candidate)
-    val otherWeekdays = weekdaysOf(other)
-    if (candidateWeekdays != null && otherWeekdays != null) {
-        return (candidateWeekdays intersect otherWeekdays).isNotEmpty()
-    }
-    if (candidate is NormDays.Dates || other is NormDays.Dates) {
-        val dates = when {
-            candidate is NormDays.Dates && other is NormDays.Dates -> candidate.dates intersect other.dates
-            candidate is NormDays.Dates -> candidate.dates
-            else -> (other as NormDays.Dates).dates
-        }
-        return dates.any { date ->
-            date >= today && coversRule(candidate, date, isTraining(date)) &&
-                coversRule(other, date, isTraining(date))
-        }
-    }
-    if (candidate is NormDays.EveryDay || other is NormDays.EveryDay) return true
-    if (candidate is NormDays.Weekdays || other is NormDays.Weekdays) return true
-    if (candidate is NormDays.ByTraining && other is NormDays.ByTraining) {
-        return (candidate.training && other.training) || (candidate.rest && other.rest)
-    }
-    return false
+/**
+ * True when the two rules can share a day.
+ *
+ * At least one rule is ByTraining and the other is ByTraining, Weekdays or EveryDay:
+ * [clashes] skips None and compares two weekly rules itself, and [overlapsFromToday]
+ * checks a Dates rule on its dates. Training days are not known far ahead, without a
+ * schedule not at all, so any weekday can become a training or a rest day.
+ */
+private fun rulesOverlap(candidate: NormDays, other: NormDays): Boolean {
+    if (candidate !is NormDays.ByTraining || other !is NormDays.ByTraining) return true
+    return (candidate.training && other.training) || (candidate.rest && other.rest)
 }
 
 /**
@@ -307,7 +289,7 @@ private fun overlapsFromToday(
     today: LocalDate,
 ): Boolean {
     if (candidate.days !is NormDays.Dates && other.days !is NormDays.Dates) {
-        return rulesOverlap(candidate.days, other.days, isTraining, today)
+        return rulesOverlap(candidate.days, other.days)
     }
     val dates = when {
         candidate.days is NormDays.Dates && other.days is NormDays.Dates ->
@@ -337,14 +319,6 @@ private fun nearestClashDate(
         if (ownerOf(norms, day, isTraining)?.id == other.id) return day
     }
     return null
-}
-
-private fun coversRule(rule: NormDays, day: LocalDate, isTraining: Boolean): Boolean = when (rule) {
-    NormDays.EveryDay -> true
-    is NormDays.Weekdays -> day.dayOfWeek in rule.days
-    is NormDays.ByTraining -> if (isTraining) rule.training else rule.rest
-    is NormDays.Dates -> day in rule.dates
-    NormDays.None -> false
 }
 
 private fun coversAllTraining(rule: NormDays): Boolean = when (rule) {

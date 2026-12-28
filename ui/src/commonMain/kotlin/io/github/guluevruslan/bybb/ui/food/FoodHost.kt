@@ -426,7 +426,7 @@ fun FoodHost(
         }
     }
     val amountSheet = state.amount
-    val amountViewData = amountSheet?.let { amountView(it, norm != null, language) }
+    val amountViewData = amountSheet?.let { amountView(it, language) }
     val numbersSheet = state.numbers
     val numbersViewData = numbersSheet?.let { numbersView(it, language, addReady) }
 
@@ -675,7 +675,6 @@ fun FoodHost(
             entries = listOf(entry),
             allEntries = allFoodEntries,
             language = language,
-            hasNorm = norm != null,
         ).firstOrNull() ?: return
         state.openAdd(selectedDay, line.meal)
         state.showAmount(

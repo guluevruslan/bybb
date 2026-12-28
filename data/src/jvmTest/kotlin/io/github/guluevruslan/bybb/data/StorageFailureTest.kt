@@ -2,7 +2,9 @@ package io.github.guluevruslan.bybb.data
 
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -50,5 +52,20 @@ class StorageFailureTest {
         val error = IllegalStateException("Migration did not find the table")
         assertFalse(isStorageFailure(error))
         assertFalse(isNoSpaceFailure(error))
+    }
+
+    @Test
+    fun snapshotOfAPathThatCannotBeOpenedIsStorageFailure() {
+        // A directory is a real path that SQLite cannot open: the failure is in the
+        // storage, not in the contents of a database file.
+        val dir = Files.createTempDirectory("bybb-inspect").toFile()
+        try {
+            assertEquals(
+                SnapshotInspection.StorageFailure,
+                inspectDatabaseSnapshot(dir.absolutePath),
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

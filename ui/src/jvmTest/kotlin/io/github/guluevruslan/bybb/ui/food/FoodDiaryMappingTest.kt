@@ -190,7 +190,7 @@ class FoodDiaryMappingTest {
 
         val breakfast = view.meals.first { it.name == "Завтрак" }
         assertEquals(DiaryMealState.FILLED, breakfast.state)
-        assertEquals("250\u00A0ккал", breakfast.summaryText)
+        assertEquals("250\u00A0ккал, Б\u00A020 Ж\u00A010 У\u00A020", breakfast.summaryText)
         assertEquals(listOf("Каша", "Яблоко"), breakfast.entries.map { it.name })
         assertEquals("200\u00A0г", breakfast.entries[0].amountText)
         assertEquals("200", breakfast.entries[0].kcalText)
@@ -221,7 +221,30 @@ class FoodDiaryMappingTest {
         assertEquals("Without macros: 1 product", english.card.extraNote)
         assertEquals(listOf("Protein", "Fat", "Carbs"), english.card.bars.map { it.label })
         assertEquals("20\u00A0g", english.card.bars[0].valueText)
-        assertEquals("250\u00A0kcal", english.meals.first().summaryText)
+        assertEquals("250\u00A0kcal, P\u00A020 F\u00A010 C\u00A020", english.meals.first().summaryText)
+    }
+
+    @Test
+    fun mealWithCaloriesOnlyShowsNoMacros() {
+        val entries = listOf(
+            entry("a", today, "Завтрак", "Печенье", grams(100), 4000),
+            entry("b", today, "Завтрак", "Яблоко", grams(100), 500, position = 1),
+        )
+        for (norm in listOf(null, target())) {
+            val view = diaryView(
+                day = today,
+                today = today,
+                data = day(today, entries),
+                norm = norm,
+                mealLists = emptyList(),
+                plainMeals = listOf("Завтрак"),
+                previous = null,
+                products = emptyList(),
+                dishes = emptyList(),
+                language = "ru",
+            )
+            assertEquals("450\u00A0ккал", view.meals.first { it.name == "Завтрак" }.summaryText)
+        }
     }
 
     @Test

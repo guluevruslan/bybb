@@ -198,6 +198,8 @@ Decided by the user:
   нормы"). Later it changes by creating or deleting norms. Without a norm the diary shows the food and its calories: the total of the day and
   the same three bars as with a norm, but without a goal: grams and the share of calories from protein, fat and
   carbohydrates. Products with calories only are counted under the bars, because the shares are then incomplete.
+  Protein, fat and carbohydrates of a food, a dish and a meal are shown the same way with and without a norm, everywhere
+  (user, 28 December 2026). Only when they are not known calories stand alone, never zeros.
 - **Norms** (name, color, protein, fat, carbohydrates) can be created in any number. The main **meal list** and the days are
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
 - The **days belong to the norm**, there is no common schedule screen. A norm works every day, on weekdays, by workouts (on
