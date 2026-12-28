@@ -714,7 +714,7 @@ class FoodOwnAppTest {
             assertTrue(state.mineProductsOpen)
             assertFalse(state.mineDishesOpen)
             // The created product opens the products block and shows its row there.
-            h.waitForTextContaining("на 100 г: 149\u00A0ккал, Б 14 Ж 9 У 3")
+            h.waitForTextContaining("на 100 г: 149\u00A0ккал, Б\u00A014 Ж\u00A09 У\u00A03")
         } finally {
             h.close()
         }
@@ -1080,7 +1080,7 @@ class FoodOwnAppTest {
                 listOf("saveDish:Плов:2000:chicken-breast-raw:1000"),
                 food.calls,
             )
-            h.waitForTextContaining("на 100 г: 60\u00A0ккал, Б 11 Ж 1 У 0")
+            h.waitForTextContaining("на 100 г: 60\u00A0ккал, Б\u00A011 Ж\u00A01 У\u00A00")
         } finally {
             h.close()
         }

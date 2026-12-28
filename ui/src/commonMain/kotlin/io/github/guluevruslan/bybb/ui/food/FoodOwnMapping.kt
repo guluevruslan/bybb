@@ -572,7 +572,6 @@ fun ownSearchRows(results: List<FoodEntry>, language: String): List<OwnSearchRow
             nutrients = entry.nutrients,
             amount = amount,
             language = language,
-            hasNorm = false,
         ),
         mark = ownFoodMark(entry.own, entry.dish != null, language),
         brand = foodEntryBrand(entry),
@@ -624,8 +623,9 @@ fun dishRowSubtitle(dish: Dish, language: String): String {
             unitAmount = start.unitAmount,
             unitWeighted = start.unitWeighted,
         )
-        val kcal = kcalText(eaten(nutrients, part.amount).kcalRounded(), language)
-        return "$amountText: $kcal"
+        val eatenPart = eaten(nutrients, part.amount)
+        val head = "$amountText: ${kcalText(eatenPart.kcalRounded(), language)}"
+        return if (nutrients.complete) "$head, ${macrosText(eatenPart, language)}" else head
     }
     return foodRowSubtitle(nutrients, language)
 }
@@ -640,9 +640,9 @@ private fun foodRowSubtitle(nutrients: Nutrients, language: String): String {
     val carbs = nutrients.carbs
     if (protein == null || fat == null || carbs == null) return head
     val names = shortMacroNames(language)
-    val macros = "${names.first} ${numberText(macroGrams(protein), language)} " +
-        "${names.second} ${numberText(macroGrams(fat), language)} " +
-        "${names.third} ${numberText(macroGrams(carbs), language)}"
+    val macros = "${names.first}\u00A0${numberText(macroGrams(protein), language)} " +
+        "${names.second}\u00A0${numberText(macroGrams(fat), language)} " +
+        "${names.third}\u00A0${numberText(macroGrams(carbs), language)}"
     return "$head, $macros"
 }
 

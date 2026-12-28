@@ -516,13 +516,13 @@ class FoodOwnMappingTest {
         assertEquals(OwnKind.PRODUCT, rows[0].kind)
         assertEquals("на 100 г: 51\u00A0ккал", rows[0].subtitle)
         assertEquals(OwnKind.DISH, rows[1].kind)
-        assertEquals("на 100 г: 238\u00A0ккал, Б 22 Ж 3 У 29", rows[1].subtitle)
-        assertEquals("на 100 г: 149\u00A0ккал, Б 14 Ж 9 У 3", rows[2].subtitle)
+        assertEquals("на 100 г: 238\u00A0ккал, Б\u00A022 Ж\u00A03 У\u00A029", rows[1].subtitle)
+        assertEquals("на 100 г: 149\u00A0ккал, Б\u00A014 Ж\u00A09 У\u00A03", rows[2].subtitle)
         assertEquals("dish:1", rows[1].id)
 
         val english = mineRows(products, listOf(dish), "en")
-        assertEquals("per 100 g: 149\u00A0kcal, P 14 F 9 C 3", english.last().subtitle)
-        assertEquals("per 100 g: 238\u00A0kcal, P 22 F 3 C 29", english[1].subtitle)
+        assertEquals("per 100 g: 149\u00A0kcal, P\u00A014 F\u00A09 C\u00A03", english.last().subtitle)
+        assertEquals("per 100 g: 238\u00A0kcal, P\u00A022 F\u00A03 C\u00A029", english[1].subtitle)
 
         val view = mineView(products, listOf(dish), "ru")
         assertEquals("Настройка питания", view.parentTitle)
@@ -571,6 +571,13 @@ class FoodOwnMappingTest {
         assertEquals(
             "1\u00A0part, 375\u00A0g: 274\u00A0kcal",
             dishRowSubtitle(withServings, "en"),
+        )
+
+        // Known macros are shown for the part too.
+        val full = withServings.copy(parts = listOf(part.copy(nutrients = Nutrients(730, 40, 20, 80))))
+        assertEquals(
+            "1\u00A0часть, 375\u00A0г: 274\u00A0ккал, Б\u00A015 Ж\u00A08 У\u00A030",
+            dishRowSubtitle(full, "ru"),
         )
 
         // No cooked weight: the grams are not real and are left out.
@@ -862,7 +869,7 @@ class FoodOwnMappingTest {
         val rows = ownSearchRows(results, "ru")
         assertEquals(1, rows.size)
         assertEquals("Творог домашний", rows[0].title)
-        assertEquals("100\u00A0г, 149\u00A0ккал", rows[0].subtitle)
+        assertEquals("100\u00A0г, 149\u00A0ккал, Б\u00A014 Ж\u00A09 У\u00A03", rows[0].subtitle)
 
         val editor = newOwnDishEditor(null, "Плов").copy(searchOpen = true, searchQuery = "щщ")
         val empty = ownSearchView(editor, emptyList(), "ru", resultsReady = true)

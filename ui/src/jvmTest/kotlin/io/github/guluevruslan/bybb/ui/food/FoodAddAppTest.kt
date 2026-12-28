@@ -826,15 +826,20 @@ class FoodAddAppTest {
     }
 
     @Test
-    fun dayWithoutNormHasNoNumbersTileAndShowsOnlyCalories(): Unit = withLocale(ru) {
+    fun dayWithoutNormHasNoNumbersTileAndShowsMacros(): Unit = withLocale(ru) {
         val food = FakeAdd()
         food.modeFlow.value = FoodMode.PLAIN
         val h = Harness(food)
         try {
             h.waitForTextContaining("Часто на завтрак")
             assertTrue(h.scene.nodes().none { it.text() == "Только БЖУ" && visible(it) })
-            h.waitForTextContaining("50\u00A0г, 78\u00A0ккал")
-            assertTrue(h.scene.nodes().none { it.text().contains("Б\u00A06 Ж\u00A05") && visible(it) })
+            h.waitForTextContaining("50\u00A0г, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01")
+            h.clickClickableContaining("Яйцо варёное")
+            h.waitForDesc("Количество")
+            h.waitForText("белки")
+            h.waitForText("6,3")
+            h.setField("Количество", "100")
+            h.waitForText("12,6")
         } finally {
             h.close()
         }

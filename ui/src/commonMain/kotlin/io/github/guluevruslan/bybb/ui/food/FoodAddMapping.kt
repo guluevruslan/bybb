@@ -325,12 +325,11 @@ fun lastUsedAmount(
     dish: DishAmounts? = null,
 ): Int = lastUsedStart(history, ref, kind, units, dish).amount
 
-/** The line under a food name: amount, calories and, with a norm, macros. */
+/** The line under a food name: amount, calories and, when they are known, macros. */
 fun foodItemSubtitle(
     nutrients: Nutrients,
     amount: Int,
     language: String,
-    hasNorm: Boolean,
     unitKind: FoodUnitKind? = null,
     units: List<FoodUnit> = listOf(FoodUnit.GRAM),
     unitAmount: Int? = null,
@@ -340,18 +339,14 @@ fun foodItemSubtitle(
     val eatenFood = eaten(nutrients, safeAmount)
     val base = "${foodAmountText(safeAmount, unitKind, units, language, unitAmount, unitWeighted)}, " +
         kcalLine(eatenFood.kcalRounded(), language)
-    return if (hasNorm && nutrients.complete) {
+    return if (nutrients.complete) {
         "$base, ${macrosText(eatenFood, language)}"
     } else {
         base
     }
 }
 
-private fun foodEntrySubtitle(
-    entry: FoodLogEntry,
-    language: String,
-    hasNorm: Boolean,
-): String {
+private fun foodEntrySubtitle(entry: FoodLogEntry, language: String): String {
     val amount = entry.amount
     val nutrients = entry.nutrients
     if (amount != null && nutrients != null) {
@@ -359,7 +354,7 @@ private fun foodEntrySubtitle(
         val eatenFood = eaten(nutrients, safeAmount)
         val amountText = entryAmountText(entry, language)
         val base = "$amountText, ${kcalLine(eatenFood.kcalRounded(), language)}"
-        return if (hasNorm && nutrients.complete) {
+        return if (nutrients.complete) {
             "$base, ${macrosText(eatenFood, language)}"
         } else {
             base
@@ -367,8 +362,7 @@ private fun foodEntrySubtitle(
     }
     val eatenFood = entry.eaten
     val kcal = kcalLine(eatenFood.kcalRounded(), language)
-    val complete = entry.totals?.complete == true
-    return if (hasNorm && complete) {
+    return if (entry.totals?.complete == true) {
         "$kcal, ${macrosText(eatenFood, language)}"
     } else {
         kcal
@@ -428,7 +422,6 @@ private fun rowFor(
     amount: Int,
     unitKind: FoodUnitKind?,
     language: String,
-    hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): FoodAddRow {
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
@@ -454,7 +447,6 @@ private fun rowFor(
             nutrients = entry.nutrients,
             amount = safeAmount,
             language = language,
-            hasNorm = hasNorm,
             unitKind = safeKind,
             units = entry.units,
             unitAmount = unitAmount,
@@ -480,7 +472,6 @@ fun frequentRows(
     today: LocalDate,
     allEntries: List<FoodEntry>,
     language: String,
-    hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): List<FoodAddRow> {
     val entriesByRef = allEntries.associateBy { it.ref }
@@ -491,9 +482,9 @@ fun frequentRows(
         val entry = entriesByRef[item.ref] ?: continue
         if (entry.dish != null) {
             val start = lastUsedStart(history, entry.ref, kind, entry.units, entry.dish)
-            rows += rowFor(entry, start.amount, start.unit, language, hasNorm, recordedRefs)
+            rows += rowFor(entry, start.amount, start.unit, language, recordedRefs)
         } else {
-            rows += rowFor(entry, item.amount, item.unit, language, hasNorm, recordedRefs)
+            rows += rowFor(entry, item.amount, item.unit, language, recordedRefs)
         }
     }
     for (key in defaultFoodKeys(kind)) {
@@ -507,7 +498,6 @@ fun frequentRows(
             amount = start.amount,
             unitKind = start.unit,
             language = language,
-            hasNorm = hasNorm,
             recordedRefs = recordedRefs,
         )
     }
@@ -520,11 +510,10 @@ fun searchRows(
     history: List<UsedFood>,
     kind: MealKind,
     language: String,
-    hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): List<FoodAddRow> = results.map { entry ->
     val start = lastUsedStart(history, entry.ref, kind, entry.units, entry.dish)
-    rowFor(entry, start.amount, start.unit, language, hasNorm, recordedRefs)
+    rowFor(entry, start.amount, start.unit, language, recordedRefs)
 }
 
 /** The recorded rows of a meal. */
@@ -532,7 +521,6 @@ fun recordRows(
     entries: List<FoodLogEntry>,
     allEntries: List<FoodEntry>,
     language: String,
-    hasNorm: Boolean,
 ): List<FoodRecordRow> = entries.map { entry ->
     val foodEntry = allEntries.firstOrNull { it.ref == entry.foodRef }
     val units = unitsForRef(entry.foodRef, allEntries)
@@ -541,7 +529,7 @@ fun recordRows(
         id = entry.id,
         ref = entry.foodRef,
         title = foodDisplayName(entry.name, entry.state, language),
-        subtitle = foodEntrySubtitle(entry, language, hasNorm),
+        subtitle = foodEntrySubtitle(entry, language),
         units = units,
         entry = entry,
         dish = foodEntry?.dish,
@@ -574,20 +562,20 @@ fun foodAddView(
     resultsReady: Boolean = true,
 ): FoodAddView {
     val entries = mealEntries(data, meal)
-    val recorded = recordRows(entries, allEntries, language, hasNorm)
+    val recorded = recordRows(entries, allEntries, language)
     val recordedRefs = entries.mapNotNull { it.foodRef }.toSet()
     val searching = query.isNotBlank()
     val kind = mealKind(meal)
     val ru = isRussian(language)
     val results = if (searching) {
-        searchRows(searchResults, history, kind, language, hasNorm, recordedRefs)
+        searchRows(searchResults, history, kind, language, recordedRefs)
     } else {
         emptyList()
     }
     val frequent = if (searching) {
         emptyList()
     } else {
-        frequentRows(history, kind, today, allEntries, language, hasNorm, recordedRefs)
+        frequentRows(history, kind, today, allEntries, language, recordedRefs)
     }
     val repeat = if (searching) null else repeatOffer(day, today, data, previous, meal, language)
     val totalKcal = Eaten.sum(entries.map { it.eaten }).kcalRounded()
@@ -684,7 +672,7 @@ private fun partHint(sheet: AmountSheet, amount: Int, language: String): String 
 }
 
 /** The amount sheet view for the open sheet. */
-fun amountView(sheet: AmountSheet, hasNorm: Boolean, language: String): AmountView {
+fun amountView(sheet: AmountSheet, language: String): AmountView {
     val ru = isRussian(language)
     val totals = sheet.totals
     val eatenFood: Eaten
@@ -709,7 +697,7 @@ fun amountView(sheet: AmountSheet, hasNorm: Boolean, language: String): AmountVi
             label = kcalWord(language),
         ),
     )
-    if (hasNorm && complete) {
+    if (complete) {
         cells += NutrientCell(
             value = formatTenths(eatenFood.proteinTenths(), language),
             label = if (ru) "белки" else "protein",

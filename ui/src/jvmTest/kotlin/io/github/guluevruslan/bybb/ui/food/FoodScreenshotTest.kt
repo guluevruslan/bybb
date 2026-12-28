@@ -412,7 +412,7 @@ class FoodScreenshotTest {
     @Test
     fun foodDayPlain() = screenshots(
         name = "food-day-plain",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+        screens = plainScreens + TestScreen.NORMAL,
     ) {
         DiaryContent(
             mode = FoodMode.PLAIN,
@@ -793,6 +793,112 @@ class FoodScreenshotTest {
                             language = "ru",
                         ),
                     )
+                }
+            },
+        )
+    }
+
+    /** Macros without a norm: the longest rows on the narrow, the user's and the big font screen. */
+    private val plainScreens = listOf(
+        TestScreen.NARROW,
+        TestScreen.PHONE360,
+        TestScreen.NORMAL_DARK,
+        TestScreen.BIG_FONT,
+    )
+
+    @Test
+    fun foodPlainAmount() = screenshots(
+        name = "food-plain-amount",
+        screens = plainScreens,
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            hasNorm = false,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    showAmount(
+                        newAmountSheet(
+                            day = today,
+                            meal = "Обед",
+                            ref = "cucumber",
+                            name = "Огурец",
+                            state = null,
+                            nutrients = Nutrients(150, 8, 1, 28),
+                            units = listOf(FoodUnit.GRAM, FoodUnit(FoodUnitKind.PIECE, 1200)),
+                            amount = 1200,
+                            language = "ru",
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodPlainAmountEn() = screenshots(
+        name = "food-plain-amount-en",
+        locale = Locale.ENGLISH,
+        screens = plainScreens,
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            language = "en",
+            hasNorm = false,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Lunch")
+                    showAmount(
+                        newAmountSheet(
+                            day = today,
+                            meal = "Lunch",
+                            ref = "cucumber",
+                            name = "Cucumber",
+                            state = null,
+                            nutrients = Nutrients(150, 8, 1, 28),
+                            units = listOf(FoodUnit.GRAM, FoodUnit(FoodUnitKind.PIECE, 1200)),
+                            amount = 1200,
+                            language = "en",
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodPlainAdd() = screenshots(
+        name = "food-plain-add",
+        screens = plainScreens,
+    ) {
+        AddContent(
+            day = pickedDay,
+            previous = null,
+            hasNorm = false,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Завтрак")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodPlainAddEn() = screenshots(
+        name = "food-plain-add-en",
+        locale = Locale.ENGLISH,
+        screens = plainScreens,
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            language = "en",
+            hasNorm = false,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Breakfast")
                 }
             },
         )
