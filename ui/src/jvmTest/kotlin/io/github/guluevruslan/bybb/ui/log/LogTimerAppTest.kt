@@ -376,17 +376,17 @@ class LogTimerAppTest {
 
             workoutActions.deleteError = null
             clickNode(scene, clock, scene.nodeByText("Удалить подход"))
-            waitUntil(clock, scene) { workoutActions.deleteCalls == 2 && workoutActions.skipCalls == 1 }
+            waitUntil(clock, scene) { workoutActions.deleteCalls == 2 }
             repeat(5) { clock.render(scene) }
+            assertEquals(0, workoutActions.skipCalls)
             assertNull(state.log?.correction)
             assertEquals(SetValues(seconds = 60), state.log?.values)
             assertEquals(1, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
             assertNull(scene.nodes().firstOrNull { it.text() == "0:10" })
-            val order = workoutActions.callOrder
-            assertTrue(order.indexOf("delete") in 0 until order.indexOf("skipRest"))
 
             workoutActions.deliver()
             repeat(8) { clock.render(scene) }
+            assertNull(workoutActions.workoutFlow.value?.rest?.endsAt)
             assertEquals(0, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
             assertNull(state.log?.correction)
             assertNull(scene.nodes().firstOrNull { it.text() == "0:10" })
