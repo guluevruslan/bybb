@@ -998,4 +998,62 @@
     <string name="privacy_changes_body">When this policy changes, the new text and its date appear on this page. If an update of the app starts to handle data differently, the policy changes before that update.</string>
     <string name="privacy_contact">Questions: guluevruslan@yandex.ru</string>
     <string name="privacy_open_browser">Open in the browser</string>
+    <!-- Notifications -->
+    <string name="notification_reminder_today_at">Workout at %1$s</string>
+    <string name="notification_reminder_today">Workout today</string>
+    <string name="notification_reminder_tomorrow_at">Workout tomorrow at %1$s</string>
+    <string name="notification_reminder_tomorrow">Workout tomorrow</string>
+    <string name="notification_reminder_now">Time for a workout</string>
+    <string name="notification_reminder_text">%1$s, %2$s</string>
+    <string name="notification_reminder_start">Start</string>
+    <string name="notification_reminder_snooze">In 30 minutes</string>
+    <string name="notification_timer_goal_title">Timer goal</string>
+    <string name="notification_activity_plan_title">Activity plan</string>
+    <string name="notification_time_for_set">Time for set %1$d</string>
+    <string name="notification_rest_over">The rest is over</string>
+    <string name="notification_timer_goal_reached">Goal %1$s reached</string>
+    <string name="notification_activity_plan_done">Plan %1$s done</string>
+    <string name="notification_set_weight_reps">%1$s, %2$s × %3$d</string>
+    <string name="notification_set_simple">%1$s, %2$s</string>
+    <string name="notification_set_distance_time">%1$s, %2$s in %3$s</string>
+    <string name="notification_intake_title">Time to take</string>
+    <string name="notification_intake_late">Not marked yet, planned for %1$s</string>
+    <string name="notification_intake_taken">Taken</string>
+    <string name="notification_intake_take_all">Take all</string>
+    <string name="notification_intake_snooze">In 30 minutes</string>
+    <string name="notification_intake_skip">Skip</string>
+    <string name="notification_intake_meal_before">before food</string>
+    <string name="notification_intake_meal_with">with food</string>
+    <string name="notification_intake_meal_after">after food</string>
+    <string name="notification_intake_course_last">The last intake is today</string>
+    <string name="notification_intake_course_last_tomorrow">The last intake is tomorrow</string>
+    <string name="notification_intake_course_resumes">The break is over, intakes start again today</string>
+    <string name="notification_intake_course_resumes_tomorrow">The break is over, intakes start again tomorrow</string>
+    <string name="notification_intake_course_public">First and last day of intake</string>
+    <string name="notification_intake_at_time">At %1$s</string>
+    <string name="notification_intake_at_time_tomorrow">Tomorrow at %1$s</string>
+    <plurals name="notification_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="notification_reps">
+        <item quantity="one">%1$d rep</item>
+        <item quantity="other">%1$d reps</item>
+    </plurals>
+    <plurals name="notification_exercises">
+        <item quantity="one">%1$d exercise</item>
+        <item quantity="other">%1$d exercises</item>
+    </plurals>
+    <plurals name="notification_intake_capsule">
+        <item quantity="one">%1$s&#160;capsule</item>
+        <item quantity="other">%1$s&#160;capsules</item>
+    </plurals>
+    <plurals name="notification_intake_tablet">
+        <item quantity="one">%1$s&#160;tablet</item>
+        <item quantity="other">%1$s&#160;tablets</item>
+    </plurals>
+    <plurals name="notification_intake_drop">
+        <item quantity="one">%1$s&#160;drop</item>
+        <item quantity="other">%1$s&#160;drops</item>
+    </plurals>
 </resources>

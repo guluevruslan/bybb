@@ -29,7 +29,10 @@ import kotlin.time.Clock
 internal sealed interface IosStart {
     data object Loading : IosStart
 
-    data class Ready(val repositories: AppRepositories) : IosStart
+    data class Ready(
+        val repositories: AppRepositories,
+        val notifications: IosNotifications,
+    ) : IosStart
 
     data class Failed(val noSpace: Boolean) : IosStart
 }
@@ -49,7 +52,9 @@ internal object IosApp {
         scope.launch(Dispatchers.IO) {
             try {
                 val repositories = openRepositories()
-                startFlow.value = IosStart.Ready(repositories)
+                val notifications = IosNotifications(repositories)
+                startFlow.value = IosStart.Ready(repositories, notifications)
+                notifications.start(scope)
                 scope.launch { repositories.keepPastNorms() }
             } catch (error: CancellationException) {
                 throw error

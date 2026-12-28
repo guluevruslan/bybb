@@ -3,6 +3,10 @@ import SwiftUI
 
 @main
 struct IosMain: App {
+    init() {
+        MainViewControllerKt.prepareApp()
+    }
+
     var body: some Scene {
         WindowGroup {
             // Compose handles the safe areas and the keyboard itself.

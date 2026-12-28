@@ -1028,4 +1028,74 @@
     <string name="privacy_changes_body">При изменении политики новый текст и дата появляются на этой странице. Если обновление приложения начнёт иначе обращаться с данными, политика изменится до его выхода.</string>
     <string name="privacy_contact">Вопросы: guluevruslan@yandex.ru</string>
     <string name="privacy_open_browser">Открыть в браузере</string>
+    <!-- Notifications -->
+    <string name="notification_reminder_today_at">Тренировка в %1$s</string>
+    <string name="notification_reminder_today">Сегодня тренировка</string>
+    <string name="notification_reminder_tomorrow_at">Завтра тренировка в %1$s</string>
+    <string name="notification_reminder_tomorrow">Завтра тренировка</string>
+    <string name="notification_reminder_now">Пора на тренировку</string>
+    <string name="notification_reminder_text">%1$s, %2$s</string>
+    <string name="notification_reminder_start">Начать</string>
+    <string name="notification_reminder_snooze">Через 30 минут</string>
+    <string name="notification_timer_goal_title">Цель таймера</string>
+    <string name="notification_activity_plan_title">План занятия</string>
+    <string name="notification_time_for_set">Пора на подход %1$d</string>
+    <string name="notification_rest_over">Отдых закончился</string>
+    <string name="notification_timer_goal_reached">Цель %1$s достигнута</string>
+    <string name="notification_activity_plan_done">План %1$s выполнен</string>
+    <string name="notification_set_weight_reps">%1$s, %2$s × %3$d</string>
+    <string name="notification_set_simple">%1$s, %2$s</string>
+    <string name="notification_set_distance_time">%1$s, %2$s за %3$s</string>
+    <string name="notification_intake_title">Пора принять</string>
+    <string name="notification_intake_late">Ещё не отмечено, приём в %1$s</string>
+    <string name="notification_intake_taken">Принято</string>
+    <string name="notification_intake_take_all">Принять всё</string>
+    <string name="notification_intake_snooze">Через 30 минут</string>
+    <string name="notification_intake_skip">Пропустить</string>
+    <string name="notification_intake_meal_before">до еды</string>
+    <string name="notification_intake_meal_with">во время еды</string>
+    <string name="notification_intake_meal_after">после еды</string>
+    <string name="notification_intake_course_last">Сегодня последний приём</string>
+    <string name="notification_intake_course_last_tomorrow">Завтра последний приём</string>
+    <string name="notification_intake_course_resumes">Перерыв закончился, сегодня снова приём</string>
+    <string name="notification_intake_course_resumes_tomorrow">Перерыв закончился, завтра снова приём</string>
+    <string name="notification_intake_course_public">Начало и конец приёма</string>
+    <string name="notification_intake_at_time">В %1$s</string>
+    <string name="notification_intake_at_time_tomorrow">Завтра в %1$s</string>
+    <plurals name="notification_minutes">
+        <item quantity="one">%1$d минута</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минуты</item>
+    </plurals>
+    <plurals name="notification_reps">
+        <item quantity="one">%1$d раз</item>
+        <item quantity="few">%1$d раза</item>
+        <item quantity="many">%1$d раз</item>
+        <item quantity="other">%1$d раза</item>
+    </plurals>
+    <plurals name="notification_exercises">
+        <item quantity="one">%1$d упражнение</item>
+        <item quantity="few">%1$d упражнения</item>
+        <item quantity="many">%1$d упражнений</item>
+        <item quantity="other">%1$d упражнения</item>
+    </plurals>
+    <plurals name="notification_intake_capsule">
+        <item quantity="one">%1$s&#160;капсула</item>
+        <item quantity="few">%1$s&#160;капсулы</item>
+        <item quantity="many">%1$s&#160;капсул</item>
+        <item quantity="other">%1$s&#160;капсулы</item>
+    </plurals>
+    <plurals name="notification_intake_tablet">
+        <item quantity="one">%1$s&#160;таблетка</item>
+        <item quantity="few">%1$s&#160;таблетки</item>
+        <item quantity="many">%1$s&#160;таблеток</item>
+        <item quantity="other">%1$s&#160;таблетки</item>
+    </plurals>
+    <plurals name="notification_intake_drop">
+        <item quantity="one">%1$s&#160;капля</item>
+        <item quantity="few">%1$s&#160;капли</item>
+        <item quantity="many">%1$s&#160;капель</item>
+        <item quantity="other">%1$s&#160;капли</item>
+    </plurals>
 </resources>

@@ -60,8 +60,19 @@ compares the two. The app makes the plan again at every start, after every chang
 - When the app is not opened and no button is tapped for a long time, the reminders end. With three supplement times a day
   that is after about two weeks.
 
+## Notifications in the app
+
+- Texts, buttons and the meaning of a tap are shared code (`ui/notification`), the writes of the buttons are in `ReminderStore`
+  in `data`; `ui/ios` only talks to the system.
+- iOS hides the text on a locked screen itself, unless the person chose to show previews always. In that case the names of
+  supplements are left out when the supplement does not allow to show them.
+- While the app is on screen a signal of the workout only sounds, a reminder is shown as a banner.
+- Not done yet: the sound of a signal when notifications are not allowed, and hiding the exercise when the app lock is on
+  (both with step 5); the switch "exact time" has no meaning on iOS and must be hidden there.
+
 ## To check on a real iPhone
 
 - Which 64 notifications iOS keeps when more are added: sources disagree, so the app never adds more.
 - The sound of the rest signal with the silent switch on.
 - The time change and a change of the time zone with planned notifications.
+- A button of a notification while the app is closed: the mark is written and the notification goes away.
