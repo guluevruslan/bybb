@@ -34,6 +34,7 @@ Before drawing an element, look for it in `ui/components/`. A new variant needs 
 - Switching what a screen shows, two or three parts: a shared gray track, the chosen part is black.
 - One value of several short ones: oval chips.
 - One of several lines: rows with a dark radio ring and a divider between rows.
+- On or off: a row with a switch at the right; the whole row is the touch target. There are no checkboxes.
 
 ## Lists and rows
 - Main sections are cards. Long lists and settings are rows with dividers.
