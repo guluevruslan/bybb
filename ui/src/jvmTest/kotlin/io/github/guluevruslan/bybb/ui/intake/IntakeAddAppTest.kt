@@ -31,6 +31,7 @@ import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.hasClickableTextPrefix
 import io.github.guluevruslan.bybb.ui.testing.hasText
+import io.github.guluevruslan.bybb.ui.testing.isShown
 import io.github.guluevruslan.bybb.ui.testing.nodeByClickableTextPrefix
 import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
 import io.github.guluevruslan.bybb.ui.testing.nodeByText
@@ -205,33 +206,72 @@ class IntakeAddAppTest {
             clock.settle(scene)
         }
 
-        fun scrollToDescription(description: String) {
-            scrollToNode { scene.nodes().firstOrNull { it.description() == description } }
-        }
+        fun scrollToDescription(description: String): SemanticsNode =
+            scrollToNode(description) {
+                scene.nodes().firstOrNull { it.description() == description }
+            }
 
-        fun scrollToText(text: String) {
-            scrollToNode { scene.nodes().firstOrNull { it.text() == text } }
-        }
+        fun scrollToText(text: String): SemanticsNode =
+            scrollToNode(text) {
+                scene.nodes().firstOrNull { it.text() == text }
+            }
 
-        private fun scrollToNode(find: () -> SemanticsNode?) {
-            repeat(40) {
+        private fun scrollToNode(label: String, find: () -> SemanticsNode?): SemanticsNode {
+            var searchingUp = false
+            repeat(120) {
+                val header = scene.nodes().firstOrNull {
+                    it.text() == "Что добавить" && it.isShown()
+                }
+                val save = scene.nodes().firstOrNull {
+                    it.text() == "Сохранить" && it.isShown()
+                }
+                val scrollable = scene.nodes().firstOrNull {
+                    SemanticsProperties.VerticalScrollAxisRange in it.config && it.isShown()
+                }
+                val top = header?.boundsInRoot?.bottom ?: scrollable?.boundsInRoot?.top ?: 0f
+                val bottom = save?.boundsInRoot?.top
+                    ?: scrollable?.boundsInRoot?.bottom
+                    ?: 844f
                 val node = find()
+                val bounds = node?.boundsInRoot
                 if (
                     node != null &&
-                    node.boundsInRoot.width > 0f &&
-                    node.boundsInRoot.height > 0f &&
-                    node.boundsInRoot.top >= 80f &&
-                    node.boundsInRoot.bottom <= 740f
+                    bounds != null &&
+                    bounds.width > 0f &&
+                    bounds.height > 0f &&
+                    bounds.top >= top &&
+                    bounds.bottom <= bottom
                 ) {
-                    return
+                    return node
                 }
+                val axis = scrollable
+                    ?.config
+                    ?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)
+                val value = axis?.value?.invoke() ?: 0f
+                val max = axis?.maxValue?.invoke() ?: 0f
+                if (searchingUp && value <= 0f && (bounds == null || bounds.height <= 0f)) {
+                    error("Node '$label' was not found")
+                }
+                val direction = when {
+                    bounds != null && bounds.height > 0f && bounds.top < top -> -10f
+                    bounds != null && bounds.height > 0f && bounds.bottom > bottom -> 10f
+                    searchingUp -> -10f
+                    value >= max -> {
+                        searchingUp = true
+                        -10f
+                    }
+                    else -> 10f
+                }
+                val x = scrollable?.boundsInRoot?.center?.x ?: 195f
+                val y = ((top + bottom) / 2f).coerceIn(top + 1f, maxOf(top + 1f, bottom - 1f))
                 scene.sendPointerEvent(
                     PointerEventType.Scroll,
-                    androidx.compose.ui.geometry.Offset(195f, 400f),
-                    scrollDelta = androidx.compose.ui.geometry.Offset(0f, 10f),
+                    androidx.compose.ui.geometry.Offset(x, y),
+                    scrollDelta = androidx.compose.ui.geometry.Offset(0f, direction),
                 )
                 clock.render(scene)
             }
+            error("Node '$label' was not scrolled into view")
         }
 
         fun setText(description: String, text: String) {
@@ -781,9 +821,11 @@ class IntakeAddAppTest {
             assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
 
             // The first intake keeps its dose and gets food.
+            h.scrollToDescription("Доза в 08:00")
             h.setText("Доза в 08:00", "2")
             h.waitUntil { h.state.intake.editor?.times?.first()?.amount == "2" }
             h.settle()
+            h.scrollToDescription("Еда, приём в 08:00, не важно")
             h.clickDescription("Еда, приём в 08:00, не важно")
             h.waitUntil { h.state.intake.editorMealId != null }
             h.settle()
@@ -796,6 +838,7 @@ class IntakeAddAppTest {
             h.clickText("Ещё приём")
             h.waitUntil { h.state.intake.editor?.times?.size == 2 }
             h.settle()
+            h.scrollToDescription("Доза в 14:00")
             h.setText("Доза в 14:00", "3")
             h.waitUntil { h.state.intake.editor?.times?.last()?.amount == "3" }
             h.settle()
@@ -812,6 +855,7 @@ class IntakeAddAppTest {
             h.clickText("Ещё приём")
             h.waitUntil { h.state.intake.editor?.times?.size == 3 }
             h.settle()
+            h.scrollToDescription("Доза в 20:00")
             h.setText("Доза в 20:00", "4")
             h.waitUntil { h.state.intake.editor?.times?.last()?.amount == "4" }
             h.settle()
@@ -831,9 +875,10 @@ class IntakeAddAppTest {
                 ),
                 h.state.intake.editor?.times,
             )
-            assertTrue(h.scene.hasText("08:00"))
-            assertTrue(h.scene.hasText("14:00"))
-            assertTrue(h.scene.hasText("20:00"))
+            for (time in listOf("08:00", "14:00", "20:00")) {
+                h.scrollToText(time)
+                assertTrue(h.scene.hasText(time))
+            }
 
             // The sheet of the middle intake has no delete action.
             h.scrollToText("14:00")
@@ -847,9 +892,14 @@ class IntakeAddAppTest {
             h.settle()
 
             // Its trash removes only the middle intake.
-            assertTrue(h.scene.nodes().any { it.description() == "Удалить приём в 08:00" })
-            assertTrue(h.scene.nodes().any { it.description() == "Удалить приём в 14:00" })
-            assertTrue(h.scene.nodes().any { it.description() == "Удалить приём в 20:00" })
+            for (time in listOf("08:00", "14:00", "20:00")) {
+                h.scrollToDescription("Удалить приём в $time")
+                assertTrue(
+                    h.scene.nodes().any {
+                        it.description() == "Удалить приём в $time" && it.isShown()
+                    },
+                )
+            }
             h.scrollToDescription("Удалить приём в 14:00")
             h.clickDescription("Удалить приём в 14:00")
             h.waitUntil { h.state.intake.editor?.times?.size == 2 }
@@ -861,18 +911,20 @@ class IntakeAddAppTest {
                 ),
                 h.state.intake.editor?.times,
             )
-            assertFalse(h.scene.hasText("14:00"))
+            assertFalse(h.scene.nodes().any { it.text() == "14:00" })
             assertTrue(
                 h.scene.nodes().any { it.description() == "Еда, приём в 08:00, до еды" },
             )
             assertTrue(
                 h.scene.nodes().any { it.description() == "Еда, приём в 20:00, во время еды" },
             )
+            h.scrollToDescription("Доза в 08:00")
             assertEquals(
                 "2",
                 h.scene.nodeByDescription("Доза в 08:00")
                     .config[SemanticsProperties.EditableText].text,
             )
+            h.scrollToDescription("Доза в 20:00")
             assertEquals(
                 "4",
                 h.scene.nodeByDescription("Доза в 20:00")
@@ -887,6 +939,12 @@ class IntakeAddAppTest {
             assertEquals(
                 listOf(DraftTime(1, LocalTime(8, 0), "2", MealRelation.BEFORE)),
                 h.state.intake.editor?.times,
+            )
+            h.scrollToDescription("Еда, приём в 08:00, до еды")
+            assertTrue(
+                h.scene.nodes().any {
+                    it.description() == "Еда, приём в 08:00, до еды" && it.isShown()
+                },
             )
             assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
         } finally {

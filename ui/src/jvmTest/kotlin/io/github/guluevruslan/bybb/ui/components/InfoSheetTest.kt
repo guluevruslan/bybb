@@ -2,6 +2,9 @@ package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -266,21 +269,83 @@ class InfoSheetTest {
         }
 
         fun clickDesc(description: String) {
-            waitForDesc(description)
+            val node = scrollToDesc(description)
             clock.settle(scene)
-            val node = scene.nodes().first {
-                it.description() == description && visible(it) &&
-                    SemanticsActions.OnClick in it.config
-            }
             clickNode(node)
             clock.settle(scene)
         }
 
+        fun scrollToText(text: String) {
+            repeat(120) {
+                val viewport = scrollBounds()
+                val node = scene.nodes().firstOrNull {
+                    it.text() == text && visible(it) &&
+                        (viewport == null || (
+                            it.boundsInRoot.top >= viewport.top &&
+                                it.boundsInRoot.bottom <= viewport.bottom
+                            ))
+                }
+                if (node != null) return
+                if (viewport == null) {
+                    waitForText(text)
+                    return
+                }
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = viewport.center,
+                    scrollDelta = Offset(0f, -10f),
+                )
+                clock.render(scene)
+            }
+            waitForText(text)
+        }
+
         fun clickOutside() {
             clock.settle(scene)
-            clock.click(scene, 5f, 5f)
+            val scrim = scene.nodes()
+                .filter { SemanticsActions.OnClick in it.config && visible(it) }
+                .maxByOrNull { it.boundsInRoot.width * it.boundsInRoot.height }
+                ?: error("The scrim was not found")
+            val sheetTop = scrollBounds()?.top ?: error("The sheet was not found")
+            val center = scrim.boundsInRoot.center
+            clock.click(scene, center.x, sheetTop - 8f)
             clock.settle(scene)
         }
+
+        private fun scrollToDesc(description: String): SemanticsNode {
+            repeat(240) {
+                val viewport = scrollBounds()
+                val node = scene.nodes().firstOrNull {
+                    it.description() == description && visible(it) &&
+                        SemanticsActions.OnClick in it.config
+                }
+                if (node != null &&
+                    (viewport == null || (
+                        node.boundsInRoot.top >= viewport.top &&
+                            node.boundsInRoot.bottom <= viewport.bottom
+                        ))
+                ) {
+                    return node
+                }
+                if (viewport == null) {
+                    clock.render(scene)
+                    return@repeat
+                }
+                val direction = if (node != null && node.boundsInRoot.top < viewport.top) -10f else 10f
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = viewport.center,
+                    scrollDelta = Offset(0f, direction),
+                )
+                clock.render(scene)
+            }
+            error("Node with description '$description' was not scrolled into view")
+        }
+
+        private fun scrollBounds(): Rect? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config && visible(it)
+            }?.boundsInRoot
 
         fun setField(description: String, text: String) {
             waitForDesc(description)
@@ -338,7 +403,7 @@ class InfoSheetTest {
         )
         h.clickOutside()
         h.waitUntil { stateValue.info == null }
-        h.waitForText(calcTitle)
+        h.scrollToText(calcTitle)
         assertEquals("62", h.fieldText(goal))
 
         // Pace: closed by back.
@@ -350,7 +415,7 @@ class InfoSheetTest {
         stateValue.back()
         h.clock.settle(h.scene)
         h.waitUntil { stateValue.info == null }
-        h.waitForText(calcTitle)
+        h.scrollToText(calcTitle)
         assertEquals("62", h.fieldText(goal))
 
         // Formula: closed by a tap outside.
@@ -361,7 +426,7 @@ class InfoSheetTest {
         assertFalse(h.hasText(calcTitle), "The calculator is visible under the formula sheet")
         h.clickOutside()
         h.waitUntil { stateValue.info == null }
-        h.waitForText(calcTitle)
+        h.scrollToText(calcTitle)
         assertEquals("62", h.fieldText(goal))
     }
 

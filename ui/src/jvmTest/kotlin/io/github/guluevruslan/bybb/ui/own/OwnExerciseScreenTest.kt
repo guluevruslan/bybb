@@ -177,7 +177,7 @@ class OwnExerciseScreenTest {
         try {
             assertTrue(scene.nodes().any { it.description() == "Название" })
             assertTrue(scene.nodes().any { it.text() == "Упражнения" })
-            assertTrue(scene.nodes().any { it.text() == "Например, тяга гантели" })
+            assertTrue(scene.nodes().any { it.text() == "Название упражнения" })
             assertTrue(scene.nodes().any { it.text() == "Похожее движение для картинки" })
             assertTrue(scene.nodes().any { it.text() == "Группа мышц" })
             assertTrue(scene.nodes().any { it.text() == "Что записывать в подходе" })
@@ -373,7 +373,7 @@ class OwnExerciseScreenTest {
         val emptyScene = scene(OwnDraft(activity = true), fired)
         try {
             assertTrue(emptyScene.nodes().any { it.description() == "Название" })
-            assertTrue(emptyScene.nodes().any { it.text() == "Например, растяжка" })
+            assertTrue(emptyScene.nodes().any { it.text() == "Название занятия" })
             assertTrue(emptyScene.nodes().any { it.text() == "Создать занятие" })
             assertTrue(emptyScene.nodes().any { it.text() == "Введите название" })
             assertFalse(emptyScene.nodes().any { it.text() == "Группа мышц" })

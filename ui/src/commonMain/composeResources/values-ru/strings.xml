@@ -273,8 +273,8 @@
     <string name="card_activities">Занятия</string>
     <string name="card_added">Добавлено</string>
     <string name="card_done">Готово</string>
-    <string name="own_name_placeholder">Например, тяга гантели</string>
-    <string name="own_name_activity_placeholder">Например, растяжка</string>
+    <string name="own_exercise_name">Название упражнения</string>
+    <string name="own_activity_name">Название занятия</string>
     <string name="own_similar_move">Похожее движение для картинки</string>
     <string name="own_muscle_group">Группа мышц</string>
     <string name="own_set_kind">Что записывать в подходе</string>

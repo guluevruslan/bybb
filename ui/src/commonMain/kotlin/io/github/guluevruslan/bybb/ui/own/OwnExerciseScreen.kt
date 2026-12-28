@@ -70,8 +70,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_time
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_weight_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.own_muscle_group
-import io.github.guluevruslan.bybb.ui.generated.resources.own_name_activity_placeholder
-import io.github.guluevruslan.bybb.ui.generated.resources.own_name_placeholder
+import io.github.guluevruslan.bybb.ui.generated.resources.own_activity_name
+import io.github.guluevruslan.bybb.ui.generated.resources.own_exercise_name
 import io.github.guluevruslan.bybb.ui.generated.resources.own_set_kind
 import io.github.guluevruslan.bybb.ui.generated.resources.own_similar_move
 import io.github.guluevruslan.bybb.ui.generated.resources.section_exercises
@@ -144,9 +144,9 @@ fun OwnExerciseScreen(
         else -> stringResource(Res.string.choose_muscle_group)
     }
     val placeholder = if (draft.activity) {
-        stringResource(Res.string.own_name_activity_placeholder)
+        stringResource(Res.string.own_activity_name)
     } else {
-        stringResource(Res.string.own_name_placeholder)
+        stringResource(Res.string.own_exercise_name)
     }
     ProgramFormScaffold(
         headerTitle = stringResource(Res.string.section_exercises),
