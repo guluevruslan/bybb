@@ -542,4 +542,30 @@ class IntakeMappingTest {
         val mealEnglish = assertNotNull(intakeSheetView(draft, listOf(withMeal), emptyList(), today, "en"))
         assertEquals("Today, 08:00, before food", mealEnglish.whenText)
     }
+
+    @Test
+    fun capsulesAreWholeAndSeparatorFollowsLanguage() {
+        assertEquals(1000, intakeDoseStep(DoseUnit.CAPSULE))
+        assertEquals(500, intakeDoseStep(DoseUnit.TABLET))
+
+        // A stored capsule fraction steps to a whole number, never below one.
+        assertEquals("1", stepIntakeAmount("1,5", DoseUnit.CAPSULE, -1, "ru"))
+        assertEquals("2", stepIntakeAmount("1,5", DoseUnit.CAPSULE, 1, "ru"))
+        assertEquals("1", stepIntakeAmount("1", DoseUnit.CAPSULE, -1, "ru"))
+        assertEquals("1", stepIntakeAmount("0,5", DoseUnit.CAPSULE, -1, "ru"))
+        assertEquals("1,5", stepIntakeAmount("2", DoseUnit.TABLET, -1, "ru"))
+        assertEquals("2,5", stepIntakeAmount("2", DoseUnit.TABLET, 1, "ru"))
+
+        // Capsule fields take digits only and stop at the first separator; other fields
+        // show the app separator.
+        assertEquals("1", cleanIntakeAmountInput("1,5", "ru", digitsOnly = true))
+        assertEquals("1", cleanIntakeAmountInput("1,55", "ru", digitsOnly = true))
+        assertEquals("", cleanIntakeAmountInput(",5", "ru", digitsOnly = true))
+        assertEquals("1,5", cleanIntakeAmountInput("1.5", "ru"))
+        assertEquals("1.5", cleanIntakeAmountInput("1,5", "en"))
+        assertEquals("2", roundDoseUpToWhole("1,5"))
+        assertEquals("1", roundDoseUpToWhole("0,5"))
+        assertEquals("2", roundDoseUpToWhole("2"))
+        assertEquals("3", roundDoseUpToWhole("2,5"))
+    }
 }

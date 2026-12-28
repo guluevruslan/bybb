@@ -40,6 +40,7 @@ internal fun RadioRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: Int? = null,
+    divider: Boolean = true,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -103,12 +104,14 @@ internal fun RadioRow(
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
-        )
+        if (divider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.line),
+            )
+        }
     }
 }
 

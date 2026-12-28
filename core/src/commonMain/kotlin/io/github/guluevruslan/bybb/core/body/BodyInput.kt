@@ -68,8 +68,9 @@ object BodyInput {
     /**
      * Filters a text field while typing: digits only and one separator,
      * at most 5 digits in all and at most one after the separator.
+     * A typed '.' or ',' takes [decimalSeparator] when it is given.
      */
-    fun clean(text: String): String {
+    fun clean(text: String, decimalSeparator: Char? = null): String {
         val result = StringBuilder()
         var digits = 0
         var afterSeparator = 0
@@ -85,7 +86,7 @@ object BodyInput {
                 digits += 1
             } else if ((c == '.' || c == ',') && !hasSeparator && digits < MAX_DIGITS) {
                 hasSeparator = true
-                result.append(c)
+                result.append(decimalSeparator ?: c)
             }
         }
         return result.toString()

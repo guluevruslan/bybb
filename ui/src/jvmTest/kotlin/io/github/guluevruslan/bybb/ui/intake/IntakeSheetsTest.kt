@@ -391,38 +391,53 @@ class IntakeSheetsTest {
         assertTrue(state.back())
         assertNull(state.courseSheet?.calendar)
         assertNotNull(state.courseSheet)
-        state.openCourseCalendar(CourseCalendar.START)
-        assertTrue(state.back())
-        assertNull(state.courseSheet?.calendar)
         assertTrue(state.back())
         assertNull(state.courseSheet)
         assertEquals(today, state.editor?.start)
         assertEquals(CourseEnd.Never, state.editor?.end)
 
+        // The editor start row stores the start; the sheet reads it for its range and texts.
+        state.changeEditorStart(LocalDate(2027, 1, 5), today)
+        assertEquals(LocalDate(2027, 1, 5), state.editor?.start)
+
         // Switching kinds keeps the values of the other kinds.
         state.openCourseSheet()
+        assertEquals(LocalDate(2027, 1, 5), state.courseSheet?.start)
         state.changeCourseKind(CourseKind.LENGTH)
         assertEquals("30", state.courseSheet?.length)
         state.changeCourseLength("2")
         state.selectCourseUnit(PeriodUnit.MONTH)
         state.changeCourseKind(CourseKind.UNTIL)
-        state.changeCourseStart(LocalDate(2027, 1, 5), today)
         state.changeCourseUntil(LocalDate(2027, 2, 1), today)
         state.changeCourseKind(CourseKind.LENGTH)
         assertEquals("2", state.courseSheet?.length)
         assertEquals(PeriodUnit.MONTH, state.courseSheet?.unit)
         assertEquals(LocalDate(2027, 1, 5), state.courseSheet?.start)
+        state.closeCourseSheet()
 
         // Start beyond a year ahead is ignored.
-        val startBefore = state.courseSheet?.start
-        state.changeCourseStart(LocalDate(2028, 1, 1), today)
-        assertEquals(startBefore, state.courseSheet?.start)
-        state.changeCourseStart(LocalDate(2025, 12, 24), today)
-        assertEquals(LocalDate(2025, 12, 24), state.courseSheet?.start)
+        val startBefore = state.editor?.start
+        state.changeEditorStart(LocalDate(2028, 1, 1), today)
+        assertEquals(startBefore, state.editor?.start)
+        state.changeEditorStart(LocalDate(2025, 12, 24), today)
+        assertEquals(LocalDate(2025, 12, 24), state.editor?.start)
+
+        // A start after a chosen "until" date moves the date to the start.
+        val moved = stateWithEditor()
+        moved.openCourseSheet()
+        moved.changeCourseKind(CourseKind.UNTIL)
+        moved.changeCourseUntil(LocalDate(2027, 2, 1), today)
+        moved.finishCourseSheet()
+        assertEquals(CourseEnd.Until(LocalDate(2027, 2, 1)), moved.editor?.end)
+        moved.changeEditorStart(LocalDate(2027, 3, 1), today)
+        assertEquals(CourseEnd.Until(LocalDate(2027, 3, 1)), moved.editor?.end)
+
         // An end date before the start is ignored.
+        state.openCourseSheet()
         state.changeCourseKind(CourseKind.UNTIL)
+        val untilBefore = state.courseSheet?.until
         state.changeCourseUntil(LocalDate(2025, 12, 1), today)
-        assertEquals(LocalDate(2027, 2, 1), state.courseSheet?.until)
+        assertEquals(untilBefore, state.courseSheet?.until)
 
         state.changeCourseKind(CourseKind.LENGTH)
         state.finishCourseSheet()

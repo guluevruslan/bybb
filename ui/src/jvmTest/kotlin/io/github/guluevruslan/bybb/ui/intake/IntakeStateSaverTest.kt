@@ -165,7 +165,7 @@ class IntakeStateSaverTest {
                 length = "3",
                 unit = PeriodUnit.WEEK,
                 until = LocalDate(2027, 1, 23),
-                calendar = CourseCalendar.START,
+                calendar = null,
             ),
         ),
         editorState(
@@ -220,6 +220,7 @@ class IntakeStateSaverTest {
         assertEquals(expected.editorTimeError, actual.editorTimeError)
         assertEquals(expected.editorMealId, actual.editorMealId)
         assertEquals(expected.editorAsk, actual.editorAsk)
+        assertEquals(expected.editorStartCalendar, actual.editorStartCalendar)
         assertEquals(expected.repeatSheet, actual.repeatSheet)
         assertEquals(expected.courseSheet, actual.courseSheet)
         assertEquals(expected.itemMonth, actual.itemMonth)
@@ -472,6 +473,35 @@ class IntakeStateSaverTest {
         val restored = restore(assertNotNull(save(state)))
         assertSameIntakeFields(state, restored)
         assertEquals(save(state), save(restored))
+    }
+
+    @Test
+    fun openStartCalendarSurvivesRotationAndOldStartValueIsSafe() {
+        val state = editorState()
+        state.openEditorStartCalendar()
+        val restored = restore(assertNotNull(save(state)))
+        assertTrue(restored.editorStartCalendar)
+        assertTrue(restored.back())
+        assertFalse(restored.editorStartCalendar)
+        assertNotNull(restored.editor)
+
+        // An old saved value of the removed START enum entry must not crash the saver.
+        val withCalendar = editorState(
+            courseSheet = CourseSheetDraft(
+                kind = CourseKind.UNTIL,
+                start = day,
+                until = LocalDate(2027, 3, 4),
+                calendar = CourseCalendar.UNTIL,
+            ),
+        )
+        val saved = assertNotNull(save(withCalendar)) as HashMap<String, Any>
+        val broken = HashMap(saved)
+        val course = HashMap(saved["courseSheet"] as Map<*, *>)
+        course["calendar"] = "START"
+        broken["courseSheet"] = course
+        val restoredCalendar = restore(broken)
+        assertNotNull(restoredCalendar.courseSheet)
+        assertNull(restoredCalendar.courseSheet?.calendar)
     }
 
     @Test

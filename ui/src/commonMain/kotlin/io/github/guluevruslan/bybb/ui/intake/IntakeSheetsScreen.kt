@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +40,7 @@ import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetOptionCard
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.WeekdayRow
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_more
@@ -62,13 +62,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_repeat_breaks
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_repeat_week
 import io.github.guluevruslan.bybb.ui.generated.resources.repeat_every
 import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
-import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
-import io.github.guluevruslan.bybb.ui.generated.resources.workout_start
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
-import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -113,7 +109,6 @@ internal fun IntakeRepeatSheet(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val weekdays = stringArrayResource(Res.array.weekdays_short)
     val everyDaysLabel = stringResource(Res.string.repeat_every)
     val breakOnLabel = stringResource(Res.string.intake_break_on)
     val breakOffLabel = stringResource(Res.string.break_title)
@@ -136,26 +131,14 @@ internal fun IntakeRepeatSheet(
                     when (kind) {
                         RepeatKind.EVERY_DAY -> Unit
                         RepeatKind.WEEKDAYS -> {
-                            Column(
+                            WeekdayRow(
+                                selected = draft.weekdays,
+                                onDay = onWeekday,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(10.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    for (day in DayOfWeek.entries) {
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            WeekdayCell(
-                                                label = weekdays[day.isoDayNumber - 1],
-                                                selected = day in draft.weekdays,
-                                                onClick = { onWeekday(day) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                                chipBackground = colors.buttonOnCard,
+                            )
                         }
                         RepeatKind.EVERY_DAYS -> {
                             Column(
@@ -287,40 +270,6 @@ internal fun IntakeRepeatSheet(
 }
 
 @Composable
-private fun WeekdayCell(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) colors.text else colors.background)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (selected) colors.background else colors.text,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
 private fun BreakStrip(on: Int, off: Int) {
     val colors = BybbTheme.colors
     val days = breakStripDays(on, off)
@@ -366,7 +315,6 @@ internal fun IntakeCourseSheet(
     onKind: (CourseKind) -> Unit,
     onOpenCalendar: (CourseCalendar) -> Unit,
     onCloseCalendar: () -> Unit,
-    onStart: (LocalDate) -> Unit,
     onUntil: (LocalDate) -> Unit,
     onLength: (String) -> Unit,
     onLengthStep: (Int) -> Unit,
@@ -375,7 +323,6 @@ internal fun IntakeCourseSheet(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val startLabel = stringResource(Res.string.workout_start)
     val calendar = draft.calendar
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -392,47 +339,6 @@ internal fun IntakeCourseSheet(
                 spacing = 12.dp,
             ) {
                 SheetTitle(stringResource(Res.string.intake_how_long))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clickable(
-                            role = Role.Button,
-                            onClick = { onOpenCalendar(CourseCalendar.START) },
-                        )
-                        .semantics(mergeDescendants = true) {}
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = startLabel,
-                        modifier = Modifier.weight(1f),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W600,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
-                        ),
-                        color = colors.text,
-                    )
-                    Text(
-                        text = startDateText(draft.start, today, language),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W600,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
-                        ),
-                        color = colors.text,
-                    )
-                    BybbIcon(
-                        icon = BybbIconKind.NEXT,
-                        contentDescription = null,
-                        size = 20.dp,
-                        color = colors.secondaryText,
-                    )
-                }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -561,22 +467,13 @@ internal fun IntakeCourseSheet(
             }
         }
         if (calendar != null) {
-            val range = when (calendar) {
-                CourseCalendar.START -> courseStartRange(today)
-                CourseCalendar.UNTIL -> courseUntilRange(draft.start, today)
-            }
+            val range = courseUntilRange(draft.start, today)
             key(calendar) {
                 DateSheet(
                     today = today,
-                    selected = if (calendar == CourseCalendar.START) {
-                        draft.start
-                    } else {
-                        draft.until
-                    },
+                    selected = draft.until,
                     marked = emptySet(),
-                    onSelect = { day ->
-                        if (calendar == CourseCalendar.START) onStart(day) else onUntil(day)
-                    },
+                    onSelect = onUntil,
                     onClose = onCloseCalendar,
                     firstDay = range.start,
                     lastDay = range.endInclusive,

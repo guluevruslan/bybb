@@ -134,6 +134,9 @@ fun calcSeed(
         weightText = params.weightGrams
             ?.let { formatWeightGrams(it, unit, language) }
             ?: "",
+        bodyFatText = params.bodyFatTenthsPercent
+            ?.let { formatTenths(it, language) }
+            ?: "",
     )
 }
 
@@ -147,6 +150,7 @@ private data class CalcValues(
     val weightDay: LocalDate?,
     val bodyFatDay: LocalDate?,
     val goalInvalid: Boolean,
+    val bodyFatInvalid: Boolean = false,
     val weightGrams: Int? = null,
     val goalGrams: Int? = null,
 )
@@ -161,6 +165,8 @@ private fun calcValues(
         val height = parseCalcHeightMm(calc.heightText)
         val weightGrams = parseCalcWeightGrams(calc.weightText, unit)
         val weight = weightGrams?.let { (it + 50) / 100 }
+        val bodyFatText = calc.bodyFatText.trim()
+        val bodyFat = parseCalcBodyFatTenths(bodyFatText)
         val goalText = calc.goalWeightText.trim()
         val goalGrams = if (goalText.isEmpty()) {
             weightGrams
@@ -173,11 +179,12 @@ private fun calcValues(
             age = age,
             heightMillimetres = height,
             weightTenthsKg = weight,
-            bodyFatTenthsPercent = null,
+            bodyFatTenthsPercent = bodyFat,
             goalTenthsKg = goal,
             weightDay = null,
             bodyFatDay = null,
             goalInvalid = goalText.isNotEmpty() && goalGrams == null,
+            bodyFatInvalid = bodyFatText.isNotEmpty() && bodyFat == null,
             weightGrams = weightGrams,
             goalGrams = goalGrams,
         )
@@ -238,18 +245,30 @@ fun calcBodyWrite(
     } else {
         typedGrams
     }
+    val bodyFatText = calc.bodyFatText.trim()
+    val typedFat = parseCalcBodyFatTenths(bodyFatText)
+    val shownFatText = params.bodyFatTenthsPercent?.let { formatTenths(it, language) }
+    val fatUntouched = bodyFatText.isEmpty() ||
+        (shownFatText != null && bodyFatText.replace(',', '.') == shownFatText.replace(',', '.'))
+    val bodyFat = if (fatUntouched || typedFat == params.bodyFatTenthsPercent) {
+        null
+    } else {
+        typedFat
+    }
     val write = BodyWrite(
         sex = sex,
         birthDate = birthDate,
         heightMillimetres = height,
         weightGrams = weight,
-        weightDay = if (weight != null) today else null,
+        bodyFatTenthsPercent = bodyFat,
+        bodyDay = if (weight != null || bodyFat != null) today else null,
     )
     if (
         write.sex == null &&
         write.birthDate == null &&
         write.heightMillimetres == null &&
-        write.weightGrams == null
+        write.weightGrams == null &&
+        write.bodyFatTenthsPercent == null
     ) {
         return null
     }
@@ -294,6 +313,7 @@ data class CalcView(
     val age: StepField?,
     val height: StepField?,
     val weight: StepField?,
+    val bodyFat: StepField?,
     val goal: StepField,
     val showUpdateParams: Boolean,
     val updateParamsText: String,
@@ -503,6 +523,8 @@ fun calcView(
             } else {
                 "Missing in My body: ${requiredMissing.joinToString(", ")}"
             }
+        values.bodyFatInvalid ->
+            if (ru) "Проверьте процент жира" else "Check body fat"
         values.goalInvalid ->
             if (ru) "Проверьте $goalLabel" else "Check the $goalLabel"
         else -> null
@@ -513,7 +535,8 @@ fun calcView(
         values.age != null &&
         values.heightMillimetres != null &&
         values.weightTenthsKg != null &&
-        values.goalTenthsKg != null
+        values.goalTenthsKg != null &&
+        !values.bodyFatInvalid
     ) {
         runCatching {
             CalculatorInput(
@@ -624,6 +647,17 @@ fun calcView(
         } else {
             null
         },
+        bodyFat = if (hand) {
+            calcStepField(
+                label = if (ru) "Процент жира" else "Body fat",
+                value = calc.bodyFatText,
+                placeholder = if (ru) "не знаю" else "not known",
+                suffix = "%",
+                language = language,
+            )
+        } else {
+            null
+        },
         goal = goalField,
         showUpdateParams = hand,
         updateParamsText = if (ru) "Обновить и в «Состоянии тела»" else "Update My body too",
@@ -658,7 +692,15 @@ fun calcView(
             val subtitle = when (item) {
                 Formula.MIFFLIN -> if (ru) "Подходит большинству" else "Fits most people"
                 Formula.HARRIS -> if (ru) "Старая и самая известная" else "Old and best known"
-                Formula.KATCH -> if (ru) "Если известен процент жира" else "If body fat is known"
+                Formula.KATCH -> when {
+                    !katchEnabled && !hand ->
+                        if (ru) {
+                            "В «Состоянии тела» нет процента жира"
+                        } else {
+                            "No body fat in My body"
+                        }
+                    else -> if (ru) "Если известен процент жира" else "If body fat is known"
+                }
             }
             CalcFormulaRow(
                 formula = item,

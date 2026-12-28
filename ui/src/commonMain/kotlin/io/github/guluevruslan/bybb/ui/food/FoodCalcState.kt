@@ -34,6 +34,7 @@ data class CalcSeed(
     val ageText: String = "",
     val heightText: String = "",
     val weightText: String = "",
+    val bodyFatText: String = "",
 )
 
 /** The open calculator with all its input. */
@@ -44,6 +45,7 @@ data class CalcUi(
     val ageText: String = "",
     val heightText: String = "",
     val weightText: String = "",
+    val bodyFatText: String = "",
     val goalWeightText: String = "",
     val updateParams: Boolean = true,
     val activity: Activity = Activity.LIGHT,
@@ -95,9 +97,16 @@ fun parseCalcHeightMm(text: String): Int? =
 fun parseCalcWeightTenths(text: String, unit: WeightUnit = WeightUnit.KG): Int? =
     parseCalcWeightGrams(text, unit)?.let { (it + 50) / 100 }
 
+/** Parses body fat with up to one decimal into tenths of a percent; null when empty or out of range. */
+fun parseCalcBodyFatTenths(text: String): Int? =
+    rawCalcTenths(text)?.takeIf {
+        it in CalculatorInput.MIN_FAT_TENTHS..CalculatorInput.MAX_FAT_TENTHS
+    }
+
 private const val DEFAULT_CALC_AGE = 30
 private const val DEFAULT_CALC_HEIGHT_MM = 1700
 internal const val DEFAULT_CALC_WEIGHT_TENTHS = 700
+private const val DEFAULT_CALC_BODY_FAT_TENTHS = 200
 
 fun stepCalcAge(text: String, direction: Int): String {
     val current = text.trim().takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toIntOrNull()
@@ -146,6 +155,16 @@ fun stepCalcGoalTenths(
         current + direction * 10
     }
     return formatTenths(next.coerceIn(range.first, range.last), language)
+}
+
+/** Steps body fat by one percent; an empty field starts at 20 percent. */
+fun stepCalcBodyFatTenths(text: String, direction: Int, language: String): String {
+    val current = rawCalcTenths(text)
+    val next = if (current == null) DEFAULT_CALC_BODY_FAT_TENTHS else current + direction * 10
+    return formatTenths(
+        next.coerceIn(CalculatorInput.MIN_FAT_TENTHS, CalculatorInput.MAX_FAT_TENTHS),
+        language,
+    )
 }
 
 /** The birth date that gives [age] full years on [today]; 29 February becomes 28 February. */

@@ -148,16 +148,41 @@ fun changeIntakeUnit(draft: IntakeDraft, unit: DoseUnit): IntakeDraft {
     return draft.copy(
         unit = unit,
         times = draft.times.map { time ->
-            if (time.id in draft.editedTimes) time else time.copy(amount = dose)
+            if (time.id in draft.editedTimes) {
+                time.copy(
+                    amount = if (unit == DoseUnit.CAPSULE) {
+                        roundDoseUpToWhole(time.amount)
+                    } else {
+                        time.amount
+                    },
+                )
+            } else {
+                time.copy(amount = dose)
+            }
         },
     )
 }
 
 /** Changes the dose of one time, cleaning the typed text. */
-fun changeDraftAmount(draft: IntakeDraft, id: Int, text: String): IntakeDraft =
+fun changeDraftAmount(
+    draft: IntakeDraft,
+    id: Int,
+    text: String,
+    language: String = "ru",
+): IntakeDraft =
     draft.copy(
         times = draft.times.map { time ->
-            if (time.id == id) time.copy(amount = cleanIntakeAmountInput(text)) else time
+            if (time.id == id) {
+                time.copy(
+                    amount = cleanIntakeAmountInput(
+                        text,
+                        language = language,
+                        digitsOnly = draft.unit == DoseUnit.CAPSULE,
+                    ),
+                )
+            } else {
+                time
+            }
         },
         editedTimes = draft.editedTimes + id,
     )

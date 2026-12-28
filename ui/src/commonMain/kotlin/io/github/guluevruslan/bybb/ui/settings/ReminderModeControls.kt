@@ -112,6 +112,7 @@ fun ReminderModeRows(
                 }
             },
             enabled = enabled,
+            divider = false,
         )
         val repeat = mode as? ReminderMode.Repeat
         if (repeat != null && enabled) {

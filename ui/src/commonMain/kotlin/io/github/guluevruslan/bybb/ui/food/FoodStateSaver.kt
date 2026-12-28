@@ -647,6 +647,7 @@ private fun saveCalcUi(ui: CalcUi): HashMap<String, Any> = savedMap(
     "ageText" to ui.ageText,
     "heightText" to ui.heightText,
     "weightText" to ui.weightText,
+    "bodyFatText" to ui.bodyFatText,
     "goalWeightText" to ui.goalWeightText,
     "updateParams" to ui.updateParams,
     "activity" to ui.activity.name,
@@ -660,6 +661,7 @@ private fun restoreCalcUi(values: SavedValues): CalcUi? {
     val activity = values.enumOf<Activity>("activity") ?: Activity.LIGHT
     val tempo = values.enumOf<CalcTempo>("tempo") ?: CalcTempo.NORMAL
     val formula = values.enumOf<Formula>("formula") ?: Formula.MIFFLIN
+    val bodyFatText = values.string("bodyFatText") ?: ""
     return CalcUi(
         origin = origin,
         source = source,
@@ -667,11 +669,16 @@ private fun restoreCalcUi(values: SavedValues): CalcUi? {
         ageText = values.string("ageText") ?: "",
         heightText = values.string("heightText") ?: "",
         weightText = values.string("weightText") ?: "",
+        bodyFatText = bodyFatText,
         goalWeightText = values.string("goalWeightText") ?: "",
         updateParams = values.boolean("updateParams") ?: true,
         activity = activity,
         tempo = tempo,
-        formula = if (source == CalcSource.HAND && formula == Formula.KATCH) {
+        formula = if (
+            source == CalcSource.HAND &&
+            formula == Formula.KATCH &&
+            parseCalcBodyFatTenths(bodyFatText) == null
+        ) {
             Formula.MIFFLIN
         } else {
             formula

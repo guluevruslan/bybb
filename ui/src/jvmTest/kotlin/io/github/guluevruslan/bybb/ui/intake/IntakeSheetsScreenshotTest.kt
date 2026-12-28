@@ -152,8 +152,7 @@ class IntakeSheetsScreenshotTest {
     ) {
         SheetContent {
             editorState {
-                openCourseSheet()
-                openCourseCalendar(CourseCalendar.START)
+                openEditorStartCalendar()
             }
         }
     }

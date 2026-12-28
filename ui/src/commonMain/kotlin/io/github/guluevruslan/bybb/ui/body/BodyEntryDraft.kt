@@ -127,8 +127,9 @@ fun bodyEntrySetText(
     draft: BodyEntryDraft,
     metric: BodyMetric,
     text: String,
+    decimalSeparator: Char? = null,
 ): BodyEntryDraft {
-    val cleaned = BodyInput.clean(text)
+    val cleaned = BodyInput.clean(text, decimalSeparator)
     val values = if (cleaned.isEmpty()) {
         draft.values - metric
     } else {

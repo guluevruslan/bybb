@@ -195,7 +195,7 @@ fun repeatSheetPreviewText(draft: RepeatSheetDraft, start: LocalDate, language: 
 enum class CourseKind { NO_END, LENGTH, UNTIL }
 
 /** Which date the calendar of the sheet changes. */
-enum class CourseCalendar { START, UNTIL }
+enum class CourseCalendar { UNTIL }
 
 /**
  * The working values of the "How long to take" sheet. Every kind keeps its own values
@@ -263,6 +263,10 @@ fun courseSheetWithStart(draft: CourseSheetDraft, day: LocalDate): CourseSheetDr
     val until = if (draft.until < day) day else draft.until
     return draft.copy(start = day, until = until)
 }
+
+/** Moves the end of a course with its start; an "until" date before [start] becomes [start]. */
+fun courseEndWithStart(end: CourseEnd, start: LocalDate): CourseEnd =
+    if (end is CourseEnd.Until && end.day < start) CourseEnd.Until(start) else end
 
 /** Moves the end date of the sheet; a day before the start is ignored. */
 fun courseSheetWithUntil(draft: CourseSheetDraft, day: LocalDate): CourseSheetDraft =

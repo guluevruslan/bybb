@@ -34,6 +34,7 @@ internal fun saveIntakeState(state: IntakeState): HashMap<String, Any> = savedMa
     "editorMealId" to state.editorMealId,
     "editorAsk" to state.editorAsk,
     "editorReminders" to state.editorReminders,
+    "editorStartCalendar" to state.editorStartCalendar,
     "repeatSheet" to state.repeatSheet?.let(::saveRepeatSheet),
     "courseSheet" to state.courseSheet?.let(::saveCourseSheet),
     "itemMonth" to state.itemMonth?.let(::formatYearMonth),
@@ -92,6 +93,10 @@ internal fun restoreIntakeState(values: Map<*, *>?): IntakeState {
     } else {
         null
     }
+    val startCalendar = editor != null &&
+        restoredRepeat == null &&
+        restoredCourse == null &&
+        (root.boolean("editorStartCalendar") ?: false)
     val hasItem = restoredPages.any { it is IntakePage.ITEM }
     val itemMonth = if (hasItem) root.yearMonth("itemMonth") else null
     val itemAsk = if (page is IntakePage.ITEM) root.enumOf<IntakeItemAsk>("itemAsk") else null
@@ -120,6 +125,7 @@ internal fun restoreIntakeState(values: Map<*, *>?): IntakeState {
         itemAsk = itemAsk,
         rootDay = root.date("rootDay"),
         editorReminders = reminders,
+        editorStartCalendar = startCalendar,
         calendarMonth = calendar.yearMonth("month"),
         calendarDay = calendar.date("day"),
         hasCalendarReturn = calendar.boolean("hasReturn") ?: false,

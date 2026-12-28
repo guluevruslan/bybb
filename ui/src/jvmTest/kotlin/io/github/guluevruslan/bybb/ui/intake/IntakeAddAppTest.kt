@@ -894,10 +894,12 @@ class IntakeAddAppTest {
             assertTrue(h.scene.hasTextPrefix("Повторять Вт, ср, чт"))
 
             // Course: a set time of 2 months from today.
+            h.settle()
+            assertTrue(h.scene.hasText("Начало Сегодня"))
             h.clickRowPrefix("Как долго принимать")
             h.waitUntil { h.state.intake.courseSheet != null }
             h.settle()
-            assertTrue(h.scene.hasText("Начало Сегодня"))
+            assertFalse(h.scene.hasText("Начало Сегодня"))
             assertTrue(h.scene.hasText("Без конца"))
             assertTrue(h.scene.hasText("Определённый срок"))
             assertTrue(h.scene.hasText("До даты"))
@@ -991,20 +993,20 @@ class IntakeAddAppTest {
             assertEquals(IntakeRepeat.EveryDay, h.state.intake.editor?.repeat)
             assertFalse(h.state.intake.editor!!.changed)
 
-            // The start calendar allows past days and the end date has its own calendar.
-            h.clickRowPrefix("Как долго принимать")
-            h.waitUntil { h.state.intake.courseSheet != null }
-            h.settle()
+            // The editor's start row opens its own calendar; the end date has its own calendar.
             h.clickRowPrefix("Начало")
-            h.waitUntil { h.state.intake.courseSheet?.calendar == CourseCalendar.START }
+            h.waitUntil { h.state.intake.editorStartCalendar }
             h.settle()
             h.clickDescription("1 декабря")
             h.waitUntil {
-                h.state.intake.courseSheet?.calendar == null &&
-                    h.state.intake.courseSheet?.start == LocalDate(2026, 12, 1)
+                !h.state.intake.editorStartCalendar &&
+                    h.state.intake.editor?.start == LocalDate(2026, 12, 1)
             }
             h.settle()
             assertTrue(h.scene.hasText("Начало 1 декабря"))
+            h.clickRowPrefix("Как долго принимать")
+            h.waitUntil { h.state.intake.courseSheet != null }
+            h.settle()
             h.clickText("До даты")
             h.waitUntil { h.state.intake.courseSheet?.kind == CourseKind.UNTIL }
             h.settle()

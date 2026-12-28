@@ -180,4 +180,36 @@ class FoodCalcStateTest {
         val restored = assertNotNull(FoodState.Saver.restore(saved))
         assertNull(assertNotNull(restored.calc.ui).sex)
     }
+
+    @Test
+    fun bodyFatFieldSeparatorAndKatchSurviveSave() {
+        val state = FoodState(screen = FoodScreen.SETUP)
+        state.openCalc(
+            CalcOrigin.SETUP,
+            CalcSeed(Sex.FEMALE, "30", "168", "68", "25"),
+        )
+        val opened = assertNotNull(state.calc.ui)
+        assertEquals("25", opened.bodyFatText)
+        state.calc.selectSource(CalcSource.HAND)
+        assertEquals(Formula.MIFFLIN, assertNotNull(state.calc.ui).formula)
+        state.calc.selectFormula(Formula.KATCH)
+        state.calc.changeBodyFat("25,5", "ru")
+        assertEquals("25,5", assertNotNull(state.calc.ui).bodyFatText)
+        state.calc.stepBodyFat(1, "ru")
+        assertEquals("26,5", assertNotNull(state.calc.ui).bodyFatText)
+        state.calc.changeWeight("82.7", "ru")
+        assertEquals("82,7", assertNotNull(state.calc.ui).weightText)
+        state.calc.changeWeight("82,7", "en")
+        assertEquals("82.7", assertNotNull(state.calc.ui).weightText)
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        val calc = assertNotNull(restored.calc.ui)
+        assertEquals("26,5", calc.bodyFatText)
+        assertEquals("82.7", calc.weightText)
+        assertEquals(Formula.KATCH, calc.formula)
+        assertEquals(CalcSource.HAND, calc.source)
+    }
 }

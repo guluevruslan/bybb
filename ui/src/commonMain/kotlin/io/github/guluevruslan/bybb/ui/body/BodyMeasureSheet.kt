@@ -205,7 +205,9 @@ private fun MeasureRow(
             unit = unitLabel,
             text = text,
             error = error,
-            onText = { raw -> onDraft(bodyMeasureSetText(draft, metric, raw)) },
+            onText = { raw ->
+                onDraft(bodyMeasureSetText(draft, metric, raw, decimalSeparator))
+            },
         )
         if (!draft.editing) {
             StepButton(

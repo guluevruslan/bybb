@@ -186,7 +186,8 @@ fun parseHeightMillimetres(text: String): Int? {
 }
 
 /** Filters a height field while typing: digits and one separator, at most 5 digits. */
-fun cleanHeightText(text: String): String = BodyInput.clean(text)
+fun cleanHeightText(text: String, decimalSeparator: Char? = null): String =
+    BodyInput.clean(text, decimalSeparator)
 
 @Composable
 fun bodyState(

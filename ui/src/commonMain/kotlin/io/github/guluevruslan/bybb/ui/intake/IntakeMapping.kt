@@ -112,14 +112,19 @@ fun parseIntakeAmount(text: String): Int? {
 }
 
 /** Keeps digits and one decimal separator, at most 3 fractional and 6 integer digits. */
-fun cleanIntakeAmountInput(text: String): String {
+fun cleanIntakeAmountInput(
+    text: String,
+    language: String = "ru",
+    digitsOnly: Boolean = false,
+): String {
+    val separator = if (language == "ru") ',' else '.'
     val out = StringBuilder()
-    var separator = false
+    var seenSeparator = false
     var decimals = 0
     var intDigits = 0
     for (c in text) {
         if (c in '0'..'9') {
-            if (separator) {
+            if (seenSeparator) {
                 if (decimals < 3) {
                     out.append(c)
                     decimals += 1
@@ -128,9 +133,12 @@ fun cleanIntakeAmountInput(text: String): String {
                 out.append(c)
                 intDigits += 1
             }
-        } else if ((c == ',' || c == '.') && !separator) {
-            separator = true
-            out.append(c)
+        } else if (c == ',' || c == '.') {
+            if (digitsOnly) break
+            if (!seenSeparator) {
+                seenSeparator = true
+                out.append(separator)
+            }
         }
     }
     return out.toString()
@@ -138,7 +146,8 @@ fun cleanIntakeAmountInput(text: String): String {
 
 /** The step of a dose stepper in thousandths of the unit. */
 fun intakeDoseStep(unit: DoseUnit): Int = when (unit) {
-    DoseUnit.CAPSULE, DoseUnit.TABLET, DoseUnit.ML, DoseUnit.G -> 500
+    DoseUnit.CAPSULE -> 1_000
+    DoseUnit.TABLET, DoseUnit.ML, DoseUnit.G -> 500
     DoseUnit.DROP -> 1_000
     DoseUnit.MG -> 50_000
     DoseUnit.IU -> 100_000
@@ -146,11 +155,24 @@ fun intakeDoseStep(unit: DoseUnit): Int = when (unit) {
 
 /**
  * Moves the dose text by one step. Minus never goes below one step; a value below one
- * step stays unchanged.
+ * step stays unchanged. A capsule is whole: a stored fraction steps to the next whole
+ * number in either direction.
  */
 fun stepIntakeAmount(text: String, unit: DoseUnit, direction: Int, language: String): String {
-    val current = parseIntakeAmount(text) ?: 0
+    val parsed = parseIntakeAmount(text)
+    val current = parsed ?: 0
     val step = intakeDoseStep(unit)
+    if (unit == DoseUnit.CAPSULE) {
+        if (parsed == null && direction < 0) return text
+        val next = if (direction < 0) {
+            val lower = if (current % step == 0) current - step else (current / step) * step
+            lower.coerceAtLeast(step)
+        } else {
+            val upper = if (current % step == 0) current + step else ((current / step) + 1) * step
+            upper.coerceAtMost(MAX_INTAKE_AMOUNT_MILLI)
+        }
+        return formatIntakeAmount(next, language)
+    }
     val next = if (direction < 0) {
         if (current < step) return text
         (current - step).coerceAtLeast(step)
@@ -158,6 +180,13 @@ fun stepIntakeAmount(text: String, unit: DoseUnit, direction: Int, language: Str
         (current + step).coerceAtMost(MAX_INTAKE_AMOUNT_MILLI)
     }
     return formatIntakeAmount(next, language)
+}
+
+/** Rounds a dose up to whole units, at least one; unreadable text stays as it is. */
+fun roundDoseUpToWhole(text: String): String {
+    val milli = parseIntakeAmount(text) ?: return text
+    val whole = ((milli + 999) / 1000).coerceAtLeast(1)
+    return whole.toString()
 }
 
 private data class DoseForms(

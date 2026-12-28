@@ -264,7 +264,7 @@ class IntakeScreensTest {
 
     private fun editorState(
         name: String = "Омега-3",
-        secondAmount: String = "2,5",
+        secondAmount: String = "2",
     ): IntakeState {
         val draft = newIntakeDraft(name, today)
         val twoTimes = addDraftTime(draft)!!
