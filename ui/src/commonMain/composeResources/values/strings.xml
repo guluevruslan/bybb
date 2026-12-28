@@ -870,6 +870,7 @@
     <string name="backup_cancel">Cancel</string>
     <string name="backup_saved">Backup saved</string>
     <string name="backup_damaged">This file is damaged or was not created in bybb</string>
+    <string name="backup_unavailable">The backup could not be opened. Free some space and try again. The file is not damaged.</string>
     <string name="backup_too_new">The file was created in a newer version. Update the app.</string>
     <string name="backup_save_failed">Could not save the file</string>
     <string name="backup_restored">Data restored</string>
@@ -965,4 +966,8 @@
     <string name="settings_lock_no_screen_lock">First set a screen lock in the phone settings</string>
     <string name="lock_message">The diary is locked. Open it with a fingerprint, face or the phone code.</string>
     <string name="lock_open">Open</string>
+    <string name="start_no_space">There is not enough space to update the data. It is not damaged. Free some space and try again.</string>
+    <string name="start_failed">Could not open the data. Try again.</string>
+    <string name="start_retry">Try again</string>
+    <string name="start_waiting">Preparing data…</string>
 </resources>

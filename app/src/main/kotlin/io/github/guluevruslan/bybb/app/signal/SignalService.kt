@@ -81,6 +81,7 @@ class SignalService : Service() {
                 try {
                     actionMutex.withLock {
                         val app = application as BybbApplication
+                        if (!app.awaitDatabase()) return@withLock
                         val workout = app.workouts.running.first()
                         if (workout != null) {
                             if (extend) {
@@ -131,6 +132,11 @@ class SignalService : Service() {
     private fun restartLoop() {
         loopJob?.cancel()
         loopJob = scope.launch {
+            val appForOpen = application as BybbApplication
+            if (!appForOpen.awaitDatabase()) {
+                stopWhenIdle()
+                return@launch
+            }
             library = try {
                 val app = application as BybbApplication
                 ExerciseLibrary(app.exercises.own.first())

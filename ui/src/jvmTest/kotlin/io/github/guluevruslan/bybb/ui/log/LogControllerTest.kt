@@ -127,6 +127,17 @@ class LogControllerTest {
             pause()
         }
 
+        override suspend fun correctSetAndDone(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+            itemId: String,
+        ) {
+            correctSet(setId, kind, values, warmUp)
+            setDone(itemId, true)
+        }
+
         override suspend fun skipRest(workoutId: String) {
             calls += "skipRest:$workoutId"
             pause()

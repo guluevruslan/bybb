@@ -13,9 +13,14 @@ import io.github.guluevruslan.bybb.data.backup.BackupCounts
 import io.github.guluevruslan.bybb.data.backup.BackupDocument
 import io.github.guluevruslan.bybb.data.backup.BackupHandle
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
+import io.github.guluevruslan.bybb.data.backup.BackupUnavailableException
+import io.github.guluevruslan.bybb.data.backup.WorkoutRunningException
+import io.github.guluevruslan.bybb.data.isStorageFailure
 import io.github.guluevruslan.bybb.ui.backup.BackupActions
 import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
 import io.github.guluevruslan.bybb.ui.backup.BackupPickResult
+import io.github.guluevruslan.bybb.ui.backup.BackupRestoreFailedException
+import io.github.guluevruslan.bybb.ui.backup.BackupRestoreFailure
 import io.github.guluevruslan.bybb.ui.backup.BackupSaveResult
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
@@ -110,17 +115,22 @@ class AndroidBackupActions(
 
     override suspend fun restore(handle: BackupHandle) {
         val handover = RestoreHandover()
-        val outcome = CompletableDeferred<Boolean>()
+        val outcome = CompletableDeferred<BackupRestoreFailure?>()
         app.scope.launch {
-            val restored = try {
+            val failure = try {
                 app.backups.restore(handle)
-                true
+                null
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                false
+            } catch (error: Exception) {
+                when {
+                    error is WorkoutRunningException -> BackupRestoreFailure.WORKOUT_RUNNING
+                    error is BackupUnavailableException -> BackupRestoreFailure.UNAVAILABLE
+                    isStorageFailure(error) -> BackupRestoreFailure.UNAVAILABLE
+                    else -> BackupRestoreFailure.FAILED
+                }
             }
-            if (restored) {
+            if (failure == null) {
                 try {
                     app.backups.discard(handle)
                 } catch (error: CancellationException) {
@@ -143,25 +153,33 @@ class AndroidBackupActions(
                     // A failing reminder check does not undo a finished restore.
                 }
             }
-            val orphan = if (restored) BackupOrphan.Restored else BackupOrphan.RestoreFailed
+            val orphan = if (failure == null) {
+                BackupOrphan.Restored
+            } else {
+                BackupOrphan.RestoreFailed(failure)
+            }
             if (handover.finishForCaller()) {
-                outcome.complete(restored)
+                outcome.complete(failure)
             } else {
                 app.restoreOrphans.send(orphan)
             }
         }
-        val restored = try {
+        val failure = try {
             outcome.await()
         } catch (error: CancellationException) {
             if (!handover.cancelCaller()) {
                 val finished = withContext(NonCancellable) { outcome.await() }
                 app.restoreOrphans.send(
-                    if (finished) BackupOrphan.Restored else BackupOrphan.RestoreFailed,
+                    if (finished == null) {
+                        BackupOrphan.Restored
+                    } else {
+                        BackupOrphan.RestoreFailed(finished)
+                    },
                 )
             }
             throw error
         }
-        if (!restored) error("The backup could not be restored")
+        if (failure != null) throw BackupRestoreFailedException(failure)
     }
 
     override suspend fun discard(handle: BackupHandle) {

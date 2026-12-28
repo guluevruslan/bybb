@@ -17,6 +17,7 @@ class SystemReceiver : BroadcastReceiver() {
             timeoutMillis = RECEIVER_TIMEOUT_MILLIS,
             onFinished = { pending.finish() },
         ) {
+            if (!app.awaitDatabase()) return@launchReceiverWork
             try {
                 app.reminders.check()
             } catch (error: CancellationException) {

@@ -109,10 +109,12 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_damaged
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_finish_first
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_restored
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_saved
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_too_new
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_unavailable
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_marked
 import io.github.guluevruslan.bybb.ui.generated.resources.body_enter_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_measurement_deleted
@@ -396,6 +398,8 @@ fun BybbApp(
             saved = stringResource(Res.string.backup_saved),
             saveFailed = stringResource(Res.string.backup_save_failed),
             damaged = stringResource(Res.string.backup_damaged),
+            unavailable = stringResource(Res.string.backup_unavailable),
+            runningWorkout = stringResource(Res.string.backup_finish_first),
             tooNew = stringResource(Res.string.backup_too_new),
             restored = stringResource(Res.string.backup_restored),
         )
@@ -884,7 +888,10 @@ fun BybbApp(
                     BackupOrphan.SaveFailed -> backupFlow.resumeSave(saved = false)
                     is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
                     BackupOrphan.Restored -> backupFlow.resumeRestore(restored = true)
-                    BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(restored = false)
+                    is BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(
+                        restored = false,
+                        failure = orphan.failure,
+                    )
                 }
             }
         }

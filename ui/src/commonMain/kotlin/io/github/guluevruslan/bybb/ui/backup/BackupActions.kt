@@ -21,6 +21,22 @@ sealed interface BackupPickResult {
     data object TOO_BIG : BackupPickResult
 }
 
+/** Why a restore of a backup failed. */
+enum class BackupRestoreFailure {
+    /** A workout is running, so the data could not be replaced. */
+    WORKOUT_RUNNING,
+    /** The phone could not write the data; the backup file is not at fault. */
+    UNAVAILABLE,
+    /** The backup could not be restored for another reason. */
+    FAILED,
+}
+
+/** Thrown by [BackupActions.restore] with the reason of the failure. */
+class BackupRestoreFailedException(
+    val failure: BackupRestoreFailure,
+    cause: Throwable? = null,
+) : Exception("The backup could not be restored: $failure", cause)
+
 /**
  * A result of a system file window that arrived after the activity was recreated,
  * so there is no call waiting for it anymore.
@@ -30,7 +46,7 @@ sealed interface BackupOrphan {
     data object SaveFailed : BackupOrphan
     data class PickResult(val result: BackupPickResult) : BackupOrphan
     data object Restored : BackupOrphan
-    data object RestoreFailed : BackupOrphan
+    data class RestoreFailed(val failure: BackupRestoreFailure) : BackupOrphan
 }
 
 /**

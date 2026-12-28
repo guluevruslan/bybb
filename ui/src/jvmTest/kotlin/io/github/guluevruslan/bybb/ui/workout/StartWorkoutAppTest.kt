@@ -839,12 +839,14 @@ class StartWorkoutAppTest {
             state.goHome()
             clock.settle(scene)
             clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
-            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
-            assertEquals(1, workoutActions.startCalls)
-            assertNull(state.repeatProgramId)
+            clock.settle(scene)
+            assertEquals(0, workoutActions.startCalls, "Start ran while the deletion was in flight")
 
             gate.complete(Unit)
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
             clock.settle(scene)
+            assertEquals(1, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
             assertEquals(1, workoutActions.deleteFinishedCalls)
         } finally {
             scene.closeFrames()

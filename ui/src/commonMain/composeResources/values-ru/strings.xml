@@ -896,6 +896,7 @@
     <string name="backup_cancel">Отмена</string>
     <string name="backup_saved">Копия сохранена</string>
     <string name="backup_damaged">Этот файл повреждён или создан не в bybb</string>
+    <string name="backup_unavailable">Не получилось открыть копию. Освободите место и попробуйте ещё раз. Файл не пострадал.</string>
     <string name="backup_too_new">Файл создан в более новой версии. Обновите приложение.</string>
     <string name="backup_save_failed">Не получилось сохранить файл</string>
     <string name="backup_restored">Данные восстановлены</string>
@@ -995,4 +996,8 @@
     <string name="settings_lock_no_screen_lock">Сначала включите блокировку экрана в настройках телефона</string>
     <string name="lock_message">Дневник закрыт. Откройте его отпечатком, лицом или кодом телефона.</string>
     <string name="lock_open">Открыть</string>
+    <string name="start_no_space">Не хватает места, чтобы обновить данные. Они не пострадали. Освободите место и попробуйте ещё раз.</string>
+    <string name="start_failed">Не получилось открыть данные. Попробуйте ещё раз.</string>
+    <string name="start_retry">Попробовать ещё раз</string>
+    <string name="start_waiting">Подготавливаем данные…</string>
 </resources>

@@ -23,6 +23,7 @@ class SignalAlarmReceiver : BroadcastReceiver() {
             timeoutMillis = RECEIVER_TIMEOUT_MILLIS,
             onFinished = { pending.finish() },
         ) {
+            if (!app.awaitDatabase()) return@launchReceiverWork
             val workout = app.workouts.running.first() ?: return@launchReceiverWork
             val notifications = app.settings.notifications.first()
             val duringWorkoutOn = duringWorkoutAllowed(notifications, workout.notifyDuring)

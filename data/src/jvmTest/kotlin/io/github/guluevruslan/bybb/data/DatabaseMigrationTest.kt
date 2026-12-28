@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class DatabaseMigrationTest {
     private val goldenV1 = File(
@@ -49,6 +50,40 @@ class DatabaseMigrationTest {
         override fun copy(from: String, to: String) {
             copies++
             delegate.copy(from, to)
+        }
+    }
+
+    /** Writes half of the file and then fails, like a disk that becomes full mid-copy. */
+    private class MidCopyFailingFiles(
+        private val delegate: BackupFiles,
+        private val failWrites: Int,
+    ) : BackupFiles by delegate {
+        var writes = 0
+
+        override fun copy(from: String, to: String) {
+            writes++
+            if (writes > failWrites) {
+                val source = delegate.read(from)
+                if (source != null) {
+                    val half = source.copyOfRange(0, source.size / 2)
+                    delegate.write(to, half)
+                }
+                throw IOException("No space left on device")
+            }
+            delegate.copy(from, to)
+        }
+    }
+
+    /** Makes the probe copies unreadable, so the probe version cannot be read. */
+    private inner class ProbeUnreadableFiles(
+        private val delegate: BackupFiles,
+    ) : BackupFiles by delegate {
+        override fun copy(from: String, to: String) {
+            if (to.endsWith(".probe")) {
+                delegate.write(to, "not a sqlite file".encodeToByteArray())
+            } else {
+                delegate.copy(from, to)
+            }
         }
     }
 
@@ -269,6 +304,250 @@ class DatabaseMigrationTest {
             try {
                 assertContentEquals(original, oldCopy.readBytes())
                 assertEquals(1L, fileUserVersion(oldCopy))
+            } finally {
+                db.close()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun noSpaceInTheMiddleOfACopyLeavesTheOldCopyAndCanBeRepeated() = databaseTest {
+        val dir = tempDir()
+        try {
+            val file = copyGoldenV1(dir)
+            val original = goldenV1.readBytes()
+            val oldCopy = File(dir, "bybb-before-v2.db").apply { writeBytes("old copy".toByteArray()) }
+            val failing = MidCopyFailingFiles(JcaBackupFiles(dir), failWrites = 0)
+            assertFailsWith<IllegalStateException> {
+                openDatabaseFile(file.absolutePath, failing)
+            }
+            assertEquals(1L, fileUserVersion(file))
+            assertContentEquals(original, file.readBytes())
+            assertContentEquals("old copy".toByteArray(), oldCopy.readBytes())
+            assertFalse(File(dir, "bybb-before-v2.db.tmp").exists())
+            assertFalse(File(dir, "bybb-before-v2.db.tmp-wal").exists())
+
+            // The repeated opening copies again and migrates.
+            val db = openDatabaseFile(file.absolutePath)
+            try {
+                assertEquals(2L, userVersion(db))
+                assertContentEquals(original, oldCopy.readBytes())
+            } finally {
+                db.close()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun migrationThatFailsHalfWayIsRepeatedWithItsCopy() = databaseTest {
+        val dir = tempDir()
+        try {
+            val file = copyGoldenV1(dir)
+            // Break the table the migration changes, so the migration fails.
+            val connection = BundledSQLiteDriver().open(file.absolutePath)
+            try {
+                connection.exec("PRAGMA foreign_keys = OFF")
+                connection.exec("DROP TABLE intake_item")
+            } finally {
+                connection.close()
+            }
+            val broken = file.readBytes()
+            assertFailsWith<Exception> {
+                val db = openDatabaseFile(file.absolutePath)
+                try {
+                    userVersion(db)
+                } finally {
+                    db.close()
+                }
+            }
+            assertTrue(File(dir, "bybb-before-v2.db").isFile, "The copy before migration was not made")
+            assertContentEquals(broken, File(dir, "bybb-before-v2.db").readBytes())
+            assertEquals(1L, fileUserVersion(file))
+
+            // The original database is repaired (new copy from golden), and opening repeats the migration.
+            goldenV1.copyTo(file, overwrite = true)
+            val db = openDatabaseFile(file.absolutePath)
+            try {
+                assertEquals(2L, userVersion(db))
+            } finally {
+                db.close()
+            }
+            assertContentEquals(goldenV1.readBytes(), File(dir, "bybb-before-v2.db").readBytes())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun probeVersionUnreadableFallsBackToHeaderVersionAndCopies() {
+        val dir = tempDir()
+        try {
+            val file = copyGoldenV1(dir)
+            val original = goldenV1.readBytes()
+            File("${file.absolutePath}-wal").writeBytes("garbage wal".encodeToByteArray())
+            val files = ProbeUnreadableFiles(JcaBackupFiles(dir))
+            copyDatabaseBeforeMigration(file.absolutePath, files)
+            val copy = File(dir, "bybb-before-v2.db")
+            assertTrue(copy.isFile, "The header version was lower and the copy must still be made")
+            assertContentEquals(original, copy.readBytes())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unknownHeaderAndUnreadableProbeThrowsWithoutCopy() {
+        val dir = tempDir()
+        try {
+            val file = File(dir, "database.db").apply {
+                writeBytes(ByteArray(128) { 0x11 })
+            }
+            File("${file.absolutePath}-wal").writeBytes("garbage wal".encodeToByteArray())
+            val files = ProbeUnreadableFiles(JcaBackupFiles(dir))
+            assertFailsWith<IllegalStateException> {
+                copyDatabaseBeforeMigration(file.absolutePath, files)
+            }
+            assertFalse(File(dir, "bybb-before-v2.db").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Fails to delete an old copy once, like a busy file, then works again. */
+    private class FailingOldCopyDeleteOnce(
+        private val delegate: BackupFiles,
+        private val failingVersion: Int,
+    ) : BackupFiles by delegate {
+        private var fail = true
+
+        override fun delete(path: String) {
+            if (fail && migrationCopyVersion(path) == failingVersion) {
+                fail = false
+                throw IOException("Cannot delete $path")
+            }
+            delegate.delete(path)
+        }
+    }
+
+    @Test
+    fun failureToDeleteAnOldCopyDoesNotStopTheOpeningAndCleanupTriesAgain() = databaseTest {
+        val dir = tempDir()
+        try {
+            val file = copyGoldenV1(dir)
+            val oldCopy = File(dir, "bybb-before-v1.db")
+            oldCopy.writeBytes("old copy".encodeToByteArray())
+            val files = FailingOldCopyDeleteOnce(JcaBackupFiles(dir), failingVersion = 1)
+
+            copyDatabaseBeforeMigration(file.absolutePath, files, targetVersion = 2)
+
+            assertTrue(File(dir, "bybb-before-v2.db").isFile)
+            assertTrue(oldCopy.isFile, "The failed delete left the old copy")
+            val db = openDatabaseFile(file.absolutePath)
+            try {
+                cleanUpDatabaseCopies(
+                    database = db,
+                    path = file.absolutePath,
+                    files = JcaBackupFiles(dir),
+                    today = LocalDate(2026, 1, 1),
+                )
+            } finally {
+                db.close()
+            }
+            assertFalse(oldCopy.exists(), "The old copy was not deleted after the opening")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun olderCopiesAreDeletedAsSoonAsANewerCopyExists() {
+        val dir = tempDir()
+        try {
+            val file = copyGoldenV1(dir)
+            File(dir, "bybb-before-v1.db").writeBytes("old v1".encodeToByteArray())
+            File(dir, "bybb-before-v1.db-wal").writeBytes("old v1 wal".encodeToByteArray())
+            File(dir, "bybb-before-v2.db").writeBytes("old v2".encodeToByteArray())
+            copyDatabaseBeforeMigration(file.absolutePath, JcaBackupFiles(dir), targetVersion = 3)
+            assertTrue(File(dir, "bybb-before-v3.db").isFile)
+            assertFalse(File(dir, "bybb-before-v1.db").exists())
+            assertFalse(File(dir, "bybb-before-v1.db-wal").exists())
+            assertFalse(File(dir, "bybb-before-v2.db").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun copyIsDeletedAfterSevenDifferentDays() = databaseTest {
+        val dir = tempDir()
+        try {
+            val files = JcaBackupFiles(dir)
+            val databaseFile = File(dir, "bybb.db")
+            val db = openDatabaseFile(databaseFile.absolutePath)
+            try {
+                File(dir, "bybb-before-v2.db").writeBytes("copy".encodeToByteArray())
+                File(dir, "bybb-before-v2.db-wal").writeBytes("wal".encodeToByteArray())
+                File(dir, "bybb-before-v1.db").writeBytes("older".encodeToByteArray())
+                val day = LocalDate(2026, 1, 1)
+                for (offset in 0 until 6) {
+                    val date = LocalDate.fromEpochDays(day.toEpochDays() + offset)
+                    cleanUpDatabaseCopies(
+                        database = db,
+                        path = databaseFile.absolutePath,
+                        files = files,
+                        today = date,
+                    )
+                    // Same day again does not count twice.
+                    cleanUpDatabaseCopies(
+                        database = db,
+                        path = databaseFile.absolutePath,
+                        files = files,
+                        today = date,
+                    )
+                    assertTrue(File(dir, "bybb-before-v2.db").isFile, "Deleted too early on day $offset")
+                    assertFalse(File(dir, "bybb-before-v1.db").exists(), "Older copy stayed")
+                }
+                cleanUpDatabaseCopies(
+                    database = db,
+                    path = databaseFile.absolutePath,
+                    files = files,
+                    today = LocalDate.fromEpochDays(day.toEpochDays() + 6),
+                )
+                assertFalse(File(dir, "bybb-before-v2.db").exists())
+                assertFalse(File(dir, "bybb-before-v2.db-wal").exists())
+                assertTrue(db.deviceSettingDao().value(SettingKeys.MIGRATION_COPY_DAYS) == null)
+            } finally {
+                db.close()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun configuredSetsWalJournalMode() = databaseTest {
+        val dir = tempDir()
+        try {
+            val file = File(dir, "database.db")
+            val db = openDatabaseFile(file.absolutePath)
+            try {
+                db.settingDao().put(SettingEntity("wal_test", "1"))
+                val connection = BundledSQLiteDriver().open(file.absolutePath)
+                try {
+                    val statement = connection.prepare("PRAGMA journal_mode")
+                    try {
+                        assertTrue(statement.step())
+                        assertEquals("wal", statement.getText(0).lowercase())
+                    } finally {
+                        statement.close()
+                    }
+                } finally {
+                    connection.close()
+                }
             } finally {
                 db.close()
             }

@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.data.schema
 
+import io.github.guluevruslan.bybb.data.DATABASE_VERSION
 import java.io.File
 import java.security.MessageDigest
 import kotlin.test.Test
@@ -30,6 +31,29 @@ class ReleasedSchemasTest {
                 expectedHash,
                 actualHash,
                 "Released schema $relativePath changed: a released schema is never edited, raise the version instead",
+            )
+        }
+    }
+
+    @Test
+    fun everySchemaVersionBelowCurrentIsReleased() {
+        val listFile = File(schemaDir, "released-sha256.txt")
+        assertTrue(listFile.isFile, "Missing ${listFile.path}")
+        val released = listFile.readLines(Charsets.UTF_8)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .mapNotNull { line ->
+                val relativePath = line.split(Regex("\\s+"), limit = 2).getOrNull(1) ?: return@mapNotNull null
+                Regex("BybbDatabase/(\\d+)\\.json$").find(relativePath)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toInt()
+            }
+            .toSet()
+        for (version in 1 until DATABASE_VERSION) {
+            assertTrue(
+                version in released,
+                "Schema version $version is below $DATABASE_VERSION but is not listed in released-sha256.txt",
             )
         }
     }

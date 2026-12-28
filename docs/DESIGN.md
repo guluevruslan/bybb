@@ -447,7 +447,7 @@ Proposed, to be confirmed on the mockups:
   "Protect with a password" asks for a password of at least 6 characters, encrypts the file and warns that a forgotten
   password cannot be recovered. Restoring such a file asks for the password first. Restoring compares the file with the phone and replaces everything after a
   confirmation that also offers to save the current data first. It is not possible during a workout. It is offered on the
-  first launch too. A wrong or damaged file changes nothing and is reported.
+  first launch too. A wrong or damaged file changes nothing and is reported. A failure that is not the file's fault (a full disk or an input/output error) is reported separately: the file is not damaged, free some space and try again. A restore found during a running workout is reported with the same message as the disabled button. The database opens off the main thread behind a start state: a fast start keeps the empty background, a slow update shows a calm waiting line, and a failure shows a screen with a retry button, mentioning the lack of space only when the disk is full. Receivers and the signal service wait for the same opening and give up quietly when it fails.
   The file is a snapshot of the whole database, so new sections get into it by themselves and an old file is migrated like the
   app itself. A running workout is not included. The language and the marks of asked notifications stay as they are on the phone.
 

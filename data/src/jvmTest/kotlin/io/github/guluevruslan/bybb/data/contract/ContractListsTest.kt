@@ -137,6 +137,7 @@ class ContractListsTest {
             "CALENDAR_KIND",
             "NOTIFICATION_PERMISSION_REQUESTED",
             "FOOD_TRAINING_DAY",
+            "MIGRATION_COPY_DAYS",
         )
         for ((field, value) in objectStringFields("io.github.guluevruslan.bybb.data.SettingKeys")) {
             val table = if (field in deviceFields) "device_setting" else "setting"

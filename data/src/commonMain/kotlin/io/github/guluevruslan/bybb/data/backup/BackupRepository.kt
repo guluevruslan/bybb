@@ -6,7 +6,9 @@ import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.data.BybbDatabase
-import io.github.guluevruslan.bybb.data.readDatabaseVersion
+import io.github.guluevruslan.bybb.data.SnapshotInspection
+import io.github.guluevruslan.bybb.data.inspectDatabaseSnapshot
+import io.github.guluevruslan.bybb.data.isStorageFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +34,21 @@ sealed interface BackupOpen {
     data object WrongPassword : BackupOpen
     data object Damaged : BackupOpen
     data object TooNew : BackupOpen
+
+    /**
+     * The file could not be opened, but the file is not at fault: writing the
+     * temporary snapshot failed, the disk is full or an input/output error happened.
+     */
+    data object Unavailable : BackupOpen
     data class Ready(val preview: BackupPreview, val handle: BackupHandle) : BackupOpen
 }
+
+/** The live data could not be restored because the storage failed, not the file. */
+class BackupUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** A restore was refused because a workout is still running. */
+class WorkoutRunningException :
+    IllegalStateException("Cannot restore a backup while a workout is running")
 
 /** Temporary migrated snapshot of a backup file, ready to be restored or discarded. */
 class BackupHandle internal constructor(internal val path: String)
@@ -61,11 +76,13 @@ class BackupRepository(
 
     /**
      * Makes a SQLite snapshot with `VACUUM INTO`, wraps it into a backup file and
-     * returns its bytes. A non-null password must be at least 6 characters.
+     * returns its bytes. A non-null password, normalized to NFC, must be at least
+     * 6 characters.
      */
     suspend fun create(password: String?): ByteArray {
         if (password != null) {
-            require(password.length >= BackupFormat.MIN_PASSWORD_LENGTH) {
+            val normalized = crypto.normalizePassword(password)
+            require(normalized.length >= BackupFormat.MIN_PASSWORD_LENGTH) {
                 "The password must be at least ${BackupFormat.MIN_PASSWORD_LENGTH} characters"
             }
         }
@@ -114,17 +131,29 @@ class BackupRepository(
         val path = files.newPath()
         var keep = false
         try {
-            files.write(path, decoded.payload)
-            val snapshotVersion = readDatabaseVersion(path, checkIntegrity = true)
-                ?: return BackupOpen.Damaged
-            if (snapshotVersion < 1L) return BackupOpen.Damaged
-            if (snapshotVersion > currentDatabaseVersion()) return BackupOpen.TooNew
+            try {
+                files.write(path, decoded.payload)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Writing the temporary snapshot failed: the file itself is not at fault.
+                return BackupOpen.Unavailable
+            }
+            when (val inspection = inspectDatabaseSnapshot(path)) {
+                SnapshotInspection.StorageFailure -> return BackupOpen.Unavailable
+                SnapshotInspection.Damaged -> return BackupOpen.Damaged
+                is SnapshotInspection.Valid -> {
+                    val snapshotVersion = inspection.version ?: return BackupOpen.Damaged
+                    if (snapshotVersion < 1L) return BackupOpen.Damaged
+                    if (snapshotVersion > currentDatabaseVersion()) return BackupOpen.TooNew
+                }
+            }
             val snapshotDb = try {
                 openSnapshot(path)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                return BackupOpen.Damaged
+            } catch (e: Exception) {
+                return if (isStorageFailure(e)) BackupOpen.Unavailable else BackupOpen.Damaged
             }
             try {
                 val counts = snapshotDb.useWriterConnection { transactor ->
@@ -138,8 +167,8 @@ class BackupRepository(
                 )
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                return BackupOpen.Damaged
+            } catch (e: Exception) {
+                return if (isStorageFailure(e)) BackupOpen.Unavailable else BackupOpen.Damaged
             } finally {
                 try {
                     snapshotDb.close()
@@ -150,7 +179,7 @@ class BackupRepository(
         } catch (e: CancellationException) {
             throw e
         } finally {
-            if (!keep) files.delete(path)
+            if (!keep) runCatching { files.delete(path) }
         }
     }
 
@@ -163,15 +192,32 @@ class BackupRepository(
      */
     suspend fun restore(handle: BackupHandle) {
         withContext(dispatcher) {
+            try {
+                restoreNow(handle)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupUnavailableException) {
+                throw e
+            } catch (e: WorkoutRunningException) {
+                throw e
+            } catch (e: Exception) {
+                if (isStorageFailure(e)) {
+                    throw BackupUnavailableException("The backup could not be restored", e)
+                }
+                throw e
+            }
+        }
+    }
+
+    private suspend fun restoreNow(handle: BackupHandle) {
+        withContext(dispatcher) {
             val snapshotPath = handle.path
             val tables = database.useWriterConnection { transactor ->
                 val runningWorkouts = transactor.queryLong(
                     "SELECT COUNT(*) FROM ${quoteIdentifier("workout")} " +
                         "WHERE ${quoteIdentifier("finished_at")} IS NULL",
                 )
-                check(runningWorkouts == 0L) {
-                    "Cannot restore a backup while a workout is running"
-                }
+                if (runningWorkouts != 0L) throw WorkoutRunningException()
                 val tables = transactor.userTables().filter { it != DEVICE_SETTINGS_TABLE }
                 val columnsByTable = tables.associateWith { table ->
                     transactor.tableColumns(table)

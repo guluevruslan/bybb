@@ -80,6 +80,45 @@ class JcaBackupCryptoTest {
         assertContentEquals(payload, decoded.payload)
     }
 
+    @Test
+    fun decomposedPasswordMatchesFixedKeyVector() {
+        // Decomposed "йёé": и + breve, е + diaeresis, e + acute.
+        val decomposed = "\u0438\u0306\u0435\u0308e\u0301"
+        val precomposed = "\u0439\u0451\u00e9"
+        val salt = "salt".encodeToByteArray()
+        val expected = "1f71ac8254922b51dca11f8b51de68f5fbe5ede4d9a0fbca7fe1767bb249b17f"
+        assertEquals(expected, crypto.deriveKey(decomposed, salt, 1).toHex())
+        assertEquals(expected, crypto.deriveKey(precomposed, salt, 1).toHex())
+        assertEquals(6, decomposed.length)
+        assertEquals(3, crypto.normalizePassword(decomposed).length)
+    }
+
+    @Test
+    fun lengthIsCheckedAfterNfcOnlyWhenSaving() {
+        val decomposed = "\u0438\u0306\u0435\u0308e\u0301"
+        val payload = "payload".encodeToByteArray()
+        // Six code units decompose three characters: too short after NFC.
+        val failed = try {
+            BackupFormat.encode(42, payload, decomposed, crypto, BackupFormat.MIN_ITERATIONS)
+            false
+        } catch (_: IllegalArgumentException) {
+            true
+        }
+        assertTrue(failed, "A password shorter than 6 characters after NFC must be rejected")
+
+        val longDecomposed = "\u0438\u0306\u0435\u0308e\u0301secret"
+        val encoded = BackupFormat.encode(42, payload, longDecomposed, crypto, BackupFormat.MIN_ITERATIONS)
+        // Opening checks no length: a short password is only a wrong key and a wrong key is WrongPassword.
+        assertEquals(
+            BackupFormat.DecodeResult.WrongPassword,
+            BackupFormat.decode(encoded, "\u0439\u0451\u00e9", crypto),
+        )
+        val decoded = assertIs<BackupFormat.DecodeResult.Decoded>(
+            BackupFormat.decode(encoded, "\u0439\u0451\u00e9secret", crypto),
+        )
+        assertContentEquals(payload, decoded.payload)
+    }
+
     private fun ByteArray.toHex(): String =
         joinToString("") { byte -> (byte.toInt() and 0xFF).toString(16).padStart(2, '0') }
 }

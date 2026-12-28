@@ -28,6 +28,12 @@ package io.github.guluevruslan.bybb.data.backup
  *
  * The key is PBKDF2-HMAC-SHA256 over the UTF-8 bytes of the password, with the
  * salt from the header, the stored iteration count and a length of 32 bytes.
+ * The password is normalized to Unicode Normalization Form C (NFC) through
+ * [BackupCrypto.normalizePassword] before the key is derived, so composed and
+ * decomposed spellings are the same password. When a file is saved, the
+ * password length [MIN_PASSWORD_LENGTH] is checked after normalization. A
+ * reader does not check the length: it only derives the key and verifies the
+ * tag, and a wrong password is [DecodeResult.WrongPassword].
  * A reader accepts iterations in [BACKUP_MIN_ITERATIONS]..[BACKUP_MAX_ITERATIONS]
  * and rejects anything else as a damaged file.
  */
@@ -75,7 +81,8 @@ object BackupFormat {
             result.putInt(result.size - 4, crc32(result, 0, result.size - 4))
             return result
         }
-        require(password.length >= MIN_PASSWORD_LENGTH) {
+        val normalizedPassword = crypto.normalizePassword(password)
+        require(normalizedPassword.length >= MIN_PASSWORD_LENGTH) {
             "The password must be at least $MIN_PASSWORD_LENGTH characters"
         }
         require(iterations in MIN_ITERATIONS..MAX_ITERATIONS) {
@@ -85,7 +92,7 @@ object BackupFormat {
         val nonce = crypto.randomBytes(NONCE_SIZE)
         val encryptedLength = payload.size.toLong() + TAG_SIZE
         val header = encryptedHeader(createdAt, encryptedLength, iterations, salt, nonce)
-        val key = crypto.deriveKey(password, salt, iterations)
+        val key = crypto.deriveKey(normalizedPassword, salt, iterations)
         val encrypted = crypto.encrypt(key, nonce, header, payload)
         require(encrypted.size.toLong() == encryptedLength) {
             "AES-GCM payload must be $encryptedLength bytes, was ${encrypted.size}"
@@ -139,14 +146,13 @@ object BackupFormat {
             return DecodeResult.Damaged
         }
         if (password == null) return DecodeResult.NeedsPassword
-        if (password.length < MIN_PASSWORD_LENGTH) return DecodeResult.WrongPassword
         val saltStart = PLAIN_HEADER_SIZE + 4
         val nonceStart = saltStart + SALT_SIZE
         val salt = bytes.copyOfRange(saltStart, nonceStart)
         val nonce = bytes.copyOfRange(nonceStart, ENCRYPTED_HEADER_SIZE)
         val aad = bytes.copyOfRange(0, ENCRYPTED_HEADER_SIZE)
         val encryptedPayload = bytes.copyOfRange(ENCRYPTED_HEADER_SIZE, bytes.size)
-        val key = crypto.deriveKey(password, salt, iterations)
+        val key = crypto.deriveKey(crypto.normalizePassword(password), salt, iterations)
         val decrypted = try {
             crypto.decrypt(key, nonce, aad, encryptedPayload)
         } catch (_: Exception) {

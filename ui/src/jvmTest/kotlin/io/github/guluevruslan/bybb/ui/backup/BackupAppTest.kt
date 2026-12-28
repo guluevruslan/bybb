@@ -101,6 +101,7 @@ class BackupAppTest {
         var pickGate: CompletableDeferred<Unit>? = null
         var openGate: CompletableDeferred<Unit>? = null
         var restoreGate: CompletableDeferred<Unit>? = null
+        var restoreFailure: Exception? = null
         private var nextHandle = 0
         private val countsByHandle = mutableMapOf<BackupHandle, BackupCounts>()
 
@@ -114,6 +115,8 @@ class BackupAppTest {
             encode(counts = BackupCounts(0, 0, 0, 0, 0), password = null, createdAt = 0, version = 2)
 
         fun damagedFile(): ByteArray = "not a bybb backup".encodeToByteArray()
+
+        fun unavailableFile(): ByteArray = "UNAVAILABLE".encodeToByteArray()
 
         private fun encode(
             counts: BackupCounts,
@@ -167,6 +170,9 @@ class BackupAppTest {
         override suspend fun open(bytes: ByteArray, password: String?): BackupOpen {
             openCalls += 1
             openGate?.await()
+            if (bytes.contentEquals("UNAVAILABLE".encodeToByteArray())) {
+                return BackupOpen.Unavailable
+            }
             val parts = bytes.decodeToString().split("|")
             if (parts.size != 9 || parts[0] != "BYBB") return BackupOpen.Damaged
             val version = parts[1].toIntOrNull() ?: return BackupOpen.Damaged
@@ -196,6 +202,7 @@ class BackupAppTest {
         override suspend fun restore(handle: BackupHandle) {
             restoreCalls += 1
             restoreGate?.await()
+            restoreFailure?.let { throw it }
             val counts = countsByHandle.getValue(handle)
             phoneCounts = counts
             restoredCounts += counts
@@ -1100,7 +1107,7 @@ class BackupAppTest {
             h.waitForContent()
             h.clock.settle(h.scene)
 
-            h.backup.emitOrphan(BackupOrphan.RestoreFailed)
+            h.backup.emitOrphan(BackupOrphan.RestoreFailed(BackupRestoreFailure.FAILED))
             h.waitUntil {
                 h.scene.nodes().any {
                     it.text() == "Этот файл повреждён или создан не в bybb"
@@ -1110,6 +1117,55 @@ class BackupAppTest {
             assertEquals(BackupSheet.NONE, h.state.backup.sheet)
             assertEquals(BackupBusy.NONE, h.state.backup.busy)
             assertFalse(h.scene.nodes().any { it.text() == "Данные восстановлены" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun unavailableFileShowsNotDamagedMessage(): Unit = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.pickResult = BackupPickResult.Picked(h.backup.unavailableFile())
+
+            h.clickText("Восстановить из файла")
+            h.waitUntil {
+                h.scene.nodes().any {
+                    it.text() ==
+                        "Не получилось открыть копию. Освободите место и попробуйте ещё раз. " +
+                        "Файл не пострадал."
+                }
+            }
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
+            assertFalse(
+                h.scene.nodes().any { it.text() == "Этот файл повреждён или создан не в bybb" },
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun restoreWhileWorkoutRunningShowsFinishFirstMessage(): Unit = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.pickResult = BackupPickResult.Picked(
+                h.backup.plainFile(BackupCounts(1, 0, 0, 0, 0), fileCreatedAt),
+            )
+            h.clickText("Восстановить из файла")
+            h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
+            h.clock.settle(h.scene)
+            h.backup.restoreFailure = io.github.guluevruslan.bybb.data.backup.WorkoutRunningException()
+            h.clickText("Заменить")
+            h.waitUntil {
+                h.scene.nodes().any { it.text() == "Сначала завершите тренировку" }
+            }
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
         } finally {
             h.close()
         }

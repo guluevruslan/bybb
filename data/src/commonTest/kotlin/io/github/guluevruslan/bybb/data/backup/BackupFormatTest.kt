@@ -146,34 +146,11 @@ class BackupFormatTest {
     }
 
     @Test
-    fun tooShortPasswordOnDecodeIsWrongWithoutDerivingAKey() {
+    fun shortPasswordOnDecodeIsTriedAndFailsAsWrongPassword() {
         val encrypted = BackupFormat.encode(42, payload, "secret1", crypto)
-        var derived = false
-        val checkingCrypto = object : BackupCrypto {
-            override fun randomBytes(size: Int): ByteArray = error("must not be called")
-
-            override fun deriveKey(password: String, salt: ByteArray, iterations: Int): ByteArray {
-                derived = true
-                error("must not derive a key for a short password")
-            }
-
-            override fun encrypt(
-                key: ByteArray,
-                nonce: ByteArray,
-                aad: ByteArray,
-                plain: ByteArray,
-            ): ByteArray = error("must not be called")
-
-            override fun decrypt(
-                key: ByteArray,
-                nonce: ByteArray,
-                aad: ByteArray,
-                encrypted: ByteArray,
-            ): ByteArray? = error("must not be called")
-        }
-        assertEquals(BackupFormat.DecodeResult.WrongPassword, BackupFormat.decode(encrypted, "", checkingCrypto))
-        assertEquals(BackupFormat.DecodeResult.WrongPassword, BackupFormat.decode(encrypted, "12345", checkingCrypto))
-        assertEquals(false, derived)
+        assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(encrypted, ""))
+        assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(encrypted, "12345"))
+        assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(encrypted, "secret"))
     }
 
     @Test

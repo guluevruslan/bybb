@@ -35,6 +35,58 @@ private fun SQLiteConnection.execute(sql: String) {
     }
 }
 
+/** Result of reading the version and integrity of a database snapshot file. */
+internal sealed interface SnapshotInspection {
+    data class Valid(val version: Long?) : SnapshotInspection
+    data object Damaged : SnapshotInspection
+    data object StorageFailure : SnapshotInspection
+}
+
+/**
+ * Reads `PRAGMA user_version` and checks the integrity of the database file at
+ * [path]. A broken file or a failed integrity check is [SnapshotInspection.Damaged];
+ * a storage or input/output failure is [SnapshotInspection.StorageFailure].
+ */
+internal fun inspectDatabaseSnapshot(path: String): SnapshotInspection {
+    val connection = try {
+        BundledSQLiteDriver().open(path)
+    } catch (error: Exception) {
+        return if (isStorageFailure(error)) {
+            SnapshotInspection.StorageFailure
+        } else {
+            SnapshotInspection.Damaged
+        }
+    }
+    try {
+        val check = connection.prepare("PRAGMA integrity_check")
+        try {
+            if (!check.step() || check.getText(0) != "ok") return SnapshotInspection.Damaged
+            if (check.step()) return SnapshotInspection.Damaged
+        } finally {
+            check.close()
+        }
+        val statement = connection.prepare("PRAGMA user_version")
+        try {
+            val version = if (statement.step()) statement.getLong(0) else null
+            return SnapshotInspection.Valid(version)
+        } finally {
+            statement.close()
+        }
+    } catch (error: Exception) {
+        return if (isStorageFailure(error)) {
+            SnapshotInspection.StorageFailure
+        } else {
+            SnapshotInspection.Damaged
+        }
+    } finally {
+        try {
+            connection.close()
+        } catch (_: Exception) {
+            // Nothing else to release.
+        }
+    }
+}
+
 /**
  * Reads `PRAGMA user_version` of the database file at [path], optionally checking its
  * integrity first. Returns null when the file cannot be read or is damaged.
@@ -90,14 +142,20 @@ private fun userVersionFromHeader(header: ByteArray): Long? {
     return value
 }
 
+private val MIGRATION_COPY_NAME = Regex("^bybb-before-v(\\d+)\\.db$")
+
 /**
  * Copies the database file and its `-wal` next to it as `bybb-before-v<new version>.db`
  * before Room migrates it. The version is read from the SQLite file header first, so an
  * up-to-date database is not copied and SQLite is not opened. When the version is lower
  * and a `-wal` exists, the version is read from a probe copy, so opening SQLite never
- * checkpoints the live `-wal`. The copy is written under a temporary name and renamed
- * only after both files are copied. A failure leaves the old copy untouched and throws,
- * so the database is not opened or migrated.
+ * checkpoints the live `-wal`. When the header version is known and lower but the probe
+ * cannot be read, the header version is used and the copy is still made; when no version
+ * can be learned at all, the open stops with an error instead of letting Room migrate
+ * without a copy. The copy is written under a temporary name and renamed only after
+ * both files are copied. A failure leaves the old copy untouched and throws, so the
+ * database is not opened or migrated. After the new copy is in place, copies of older
+ * versions are deleted.
  */
 internal fun copyDatabaseBeforeMigration(
     path: String,
@@ -134,7 +192,10 @@ internal fun copyDatabaseBeforeMigration(
     } else {
         headerVersion ?: readDatabaseVersion(path)
     }
-    if (version == null || version >= targetVersion.toLong()) return
+    val effectiveVersion = version ?: headerVersion ?: throw IllegalStateException(
+        "Could not read the database version before migration to $target",
+    )
+    if (effectiveVersion >= targetVersion.toLong()) return
     try {
         files.delete(temp)
         files.copy(path, temp)
@@ -163,4 +224,28 @@ internal fun copyDatabaseBeforeMigration(
             error,
         )
     }
+    try {
+        deleteOlderCopies(files, targetVersion)
+    } catch (_: Exception) {
+        // Deleting old copies must not stop the opening; cleanUpDatabaseCopies
+        // tries again after the database is open.
+    }
 }
+
+/** Deletes `bybb-before-v<old>.db` copies and sidecars of versions older than [newestVersion]. */
+internal fun deleteOlderCopies(files: BackupFiles, newestVersion: Int) {
+    val older = files.list().filter { path ->
+        val version = migrationCopyVersion(path) ?: return@filter false
+        version < newestVersion
+    }
+    for (path in older) files.delete(path)
+}
+
+/** The version of a `bybb-before-v<N>.db` file path, or null for any other file. */
+internal fun migrationCopyVersion(path: String): Int? {
+    val name = path.substringAfterLast('/')
+    return MIGRATION_COPY_NAME.find(name)?.groupValues?.get(1)?.toIntOrNull()
+}
+
+/** True when [path] is a `bybb-before-v<N>.db` copy file. */
+internal fun isMigrationCopy(path: String): Boolean = migrationCopyVersion(path) != null

@@ -10,6 +10,7 @@ import androidx.sqlite.SQLITE_DATA_INTEGER
 import androidx.sqlite.SQLITE_DATA_NULL
 import androidx.sqlite.SQLITE_DATA_TEXT
 import androidx.sqlite.execSQL
+import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.intake.MealRelation
@@ -29,6 +30,7 @@ import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.openSnapshotFile
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -761,6 +763,93 @@ class BackupRepositoryTest {
             assertEquals(before, dumpAllTables(db))
             repo.discard(validReady.handle)
             assertTrue(files.list().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    private class WriteFailingFiles(
+        private val delegate: BackupFiles,
+    ) : BackupFiles by delegate {
+        override fun write(path: String, bytes: ByteArray) {
+            throw IOException("No space left on device")
+        }
+    }
+
+    @Test
+    fun fullDiskWhileWritingSnapshotIsUnavailableNotDamaged() = databaseTest {
+        val dispatcher = Dispatchers.IO
+        val db = openDatabase()
+        try {
+            seedAllTables(db)
+            val before = dumpAllTables(db)
+            val plainRepo = repository(db, dispatcher)
+            val bytes = plainRepo.create(null)
+            val fullRepo = BackupRepository(
+                database = db,
+                crypto = crypto,
+                files = WriteFailingFiles(files),
+                now = { now },
+                openSnapshot = ::openSnapshotFile,
+                iterations = BackupFormat.MIN_ITERATIONS,
+                dispatcher = dispatcher,
+            )
+
+            assertEquals(BackupOpen.Unavailable, fullRepo.open(bytes, null))
+            assertEquals(before, dumpAllTables(db))
+            assertTrue(files.list().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun sqliteFullErrorWhileOpeningSnapshotIsUnavailable() = databaseTest {
+        val dispatcher = Dispatchers.IO
+        val db = openDatabase()
+        try {
+            seedAllTables(db)
+            val before = dumpAllTables(db)
+            val plainRepo = repository(db, dispatcher)
+            val bytes = plainRepo.create(null)
+            val fullRepo = BackupRepository(
+                database = db,
+                crypto = crypto,
+                files = files,
+                now = { now },
+                openSnapshot = {
+                    throw SQLiteException("Error code: 13, message: database or disk is full")
+                },
+                iterations = BackupFormat.MIN_ITERATIONS,
+                dispatcher = dispatcher,
+            )
+
+            assertEquals(BackupOpen.Unavailable, fullRepo.open(bytes, null))
+            assertEquals(before, dumpAllTables(db))
+            assertTrue(files.list().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun restoreWhileWorkoutRunningThrowsWorkoutRunningException() = databaseTest {
+        val dispatcher = Dispatchers.IO
+        val db = openDatabase()
+        try {
+            seedAllTables(db)
+            val repo = repository(db, dispatcher)
+            val bytes = repo.create(null)
+            val ready = assertIs<BackupOpen.Ready>(repo.open(bytes, null))
+            db.useWriterConnection { conn ->
+                conn.exec(
+                    "INSERT INTO workout (id, program_id, name, color, started_at, offset_seconds, " +
+                        "finished_at, rest_ends_at, note) " +
+                        "VALUES ('w-run', 'p1', 'Running', 2047958, 1700001000000, 0, NULL, NULL, '')",
+                )
+            }
+            assertFailsWith<WorkoutRunningException> { repo.restore(ready.handle) }
+            repo.discard(ready.handle)
         } finally {
             db.close()
         }
