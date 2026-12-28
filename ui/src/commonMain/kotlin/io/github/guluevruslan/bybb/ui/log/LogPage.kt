@@ -73,7 +73,6 @@ internal fun LogPage(
         showWarmUp = showWarmUpButton(effectiveSets, draft),
     )
     val target = LogTarget(
-        workoutId = workout.id,
         item = item,
         kind = kind,
         sets = effectiveSets,
@@ -128,7 +127,7 @@ internal fun LogPage(
         onSkipPrep = { controller.skipPrep(target) },
         onCancelTimer = { controller.cancelTimer(target) },
         onPrep = { controller.openPrep(target) },
-        onDeleteStopped = { controller.deleteStopped(target) },
+        onDeleteStopped = { controller.deleteCorrection(target) },
         now = now,
         modifier = Modifier.hiddenWhen(state.prepDraft != null),
     )

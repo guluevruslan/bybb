@@ -1093,7 +1093,10 @@ class LogScreenTest {
                 },
             )
             assertTrue(scene.nodes().any { it.text() == "Готово" })
-            assertTrue(scene.nodes().any { it.text() == "Удалить подход" })
+            assertEquals(
+                1,
+                scene.nodes().count { it.text() == "Удалить подход" },
+            )
             assertTrue(
                 scene.nodes().any { it.description() == "Отдых 1:12, прибавить 10 секунд" },
             )

@@ -316,6 +316,13 @@ interface WorkoutDao {
     )
     suspend fun workoutSetCount(workoutId: String): Int
 
+    @Query(
+        "SELECT MAX(ws.logged_at) FROM workout_set ws " +
+            "INNER JOIN workout_item wi ON wi.id = ws.workout_item_id " +
+            "WHERE wi.workout_id = :workoutId AND ws.id != :excludeSetId",
+    )
+    suspend fun maxLoggedAtExcludingSet(workoutId: String, excludeSetId: String): Long?
+
     @Query("SELECT * FROM program WHERE id = :id")
     suspend fun programRow(id: String): ProgramEntity?
 
@@ -689,11 +696,16 @@ interface WorkoutDao {
             ?: throw IllegalArgumentException("Workout set $setId does not exist")
         val item = item(existing.workoutItemId)
             ?: throw IllegalArgumentException("Workout set $setId does not belong to a running workout")
-        runningWorkout(item.workoutId)
+        val workout = runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout set $setId does not belong to a running workout")
         deleteSet(existing)
         if (workingSetCount(existing.workoutItemId) == 0) {
             setItemDone(existing.workoutItemId, false)
+        }
+        // The rest belongs to the last logged set: deleting an earlier one leaves it running.
+        val latestOther = maxLoggedAtExcludingSet(workout.id, setId)
+        if (latestOther == null || existing.loggedAt >= latestOther) {
+            setRestEndsAt(workout.id, null)
         }
     }
 

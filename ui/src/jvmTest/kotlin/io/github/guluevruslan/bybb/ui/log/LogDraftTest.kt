@@ -344,6 +344,45 @@ class LogDraftTest {
     }
 
     @Test
+    fun afterDeleteRepreparesValuesFromRemainingSets() {
+        val first = set("s1", SetValues(weightGrams = 10_000, reps = 10))
+        val second = set("s2", SetValues(weightGrams = 10_000, reps = 10))
+        val accidental = set("s3", SetValues(weightGrams = 1000, reps = 10))
+        val prepared = draft(values = SetValues(weightGrams = 1000, reps = 10))
+            .startCorrection(accidental)
+        val after = prepared.afterDelete(listOf(first, second, accidental), "s3", emptyList())
+        assertEquals(SetValues(weightGrams = 10_000, reps = 10), after.values)
+        assertFalse(after.warmUp)
+        assertNull(after.correction)
+        assertNull(after.field)
+        assertNull(after.input)
+    }
+
+    @Test
+    fun afterDeleteOfOnlySetUsesFirstSetValuesFromLastTime() {
+        val only = set("s1", SetValues(weightGrams = 60_000, reps = 8))
+        val last = listOf(set("l1", SetValues(weightGrams = 50_000, reps = 10)))
+        // The draft prepared from the only set: weight and reps from today.
+        val prepared = draft(values = SetValues(weightGrams = 60_000, reps = 8))
+            .startCorrection(only)
+        val after = prepared.afterDelete(listOf(only), "s1", last)
+        assertEquals(SetValues(weightGrams = 50_000, reps = 10), after.values)
+        assertFalse(after.warmUp)
+        assertNull(after.correction)
+    }
+
+    @Test
+    fun afterDeleteKeepsValuesTheUserHadChanged() {
+        val only = set("s1", SetValues(weightGrams = 60_000, reps = 8))
+        val last = listOf(set("l1", SetValues(weightGrams = 50_000, reps = 10)))
+        val prepared = draft(values = SetValues(weightGrams = 70_000, reps = 6))
+            .startCorrection(only)
+        val after = prepared.afterDelete(listOf(only), "s1", last)
+        assertEquals(SetValues(weightGrams = 70_000, reps = 6), after.values)
+        assertNull(after.correction)
+    }
+
+    @Test
     fun afterStopOpensLoggedSetAndSavesNextPreparedValues() {
         val d = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
         val logged = set("s3", SetValues(seconds = 77))

@@ -541,6 +541,7 @@ internal class FakeWorkoutActions(
         deleteError?.let { throw it }
         callOrder += "delete"
         val workout = current() ?: throw IllegalArgumentException("No running workout")
+        val lastId = workout.items.asReversed().firstNotNullOfOrNull { it.sets.lastOrNull() }?.id
         var found = false
         val items = workout.items.map { item ->
             val sets = item.sets.filterNot { it.id == setId }
@@ -552,7 +553,8 @@ internal class FakeWorkoutActions(
             }
         }
         if (!found) throw IllegalArgumentException("No set $setId")
-        publish(workout.copy(items = items))
+        val rest = if (lastId == setId) RestTimer(null) else workout.rest
+        publish(workout.copy(items = items, rest = rest))
     }
 
     var startTimerCalls = 0
