@@ -28,6 +28,7 @@ import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
@@ -114,6 +115,7 @@ class FoodDiaryAppTest {
         val productsFlow = MutableStateFlow(emptyList<OwnProduct>())
         val dishesFlow = MutableStateFlow(emptyList<Dish>())
         val trainingDaysFlow = MutableStateFlow<(LocalDate) -> Boolean>({ _: LocalDate -> false })
+        var trainingDaysFactory: (() -> Flow<(LocalDate) -> Boolean>)? = null
         val programsFlow = MutableStateFlow(emptyList<Program>())
         val workoutHistoryFlow = MutableStateFlow(emptyList<HistoryWorkout>())
         private val dayFlows = mutableMapOf<LocalDate, MutableStateFlow<FoodDay>>()
@@ -228,7 +230,10 @@ class FoodDiaryAppTest {
             plainMeals = plainMealsFlow,
             norms = normsFlow,
             mealLists = mealListsFlow,
-            trainingDays = trainingDaysFlow,
+            trainingDays = flow {
+                val custom = trainingDaysFactory?.invoke()
+                if (custom != null) emitAll(custom) else emitAll(trainingDaysFlow)
+            },
         )
     }
 
@@ -1043,6 +1048,56 @@ class FoodDiaryAppTest {
                 listOf("meals:" + twoLunches.meals.joinToString("|")),
                 food.calls.filter { it.startsWith("choice:") || it.startsWith("meals:") },
             )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun trainingRuleFollowsTheDayAfterMidnight(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val training = Norm(
+            "n2",
+            "Тренировочная",
+            0xFFC61A,
+            Macros(160, 60, 300),
+            "ml1",
+            NormDays.ByTraining(training = true, rest = false),
+            2L,
+        )
+        val program = Program(
+            id = "p1",
+            name = "Ноги",
+            color = ProgramColor.MAIN.first(),
+            schedule = Schedule(Repeat.EveryDays(2)),
+            items = emptyList(),
+            lastWorkout = null,
+            skippedDays = emptySet(),
+        )
+        val day1 = LocalDate(2026, 12, 24)
+        val day2 = LocalDate(2026, 12, 25)
+        var currentToday = day1
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, training)
+            mealListsFlow.value = listOf(
+                MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус")),
+            )
+            programsFlow.value = listOf(program)
+            trainingDaysFactory = {
+                flow {
+                    emit(trainingDaysRule(currentToday, programsFlow.value, emptyList()))
+                }
+            }
+        }
+        val h = Harness(food, initialToday = day1)
+        try {
+            h.waitForDesc("Тип дня: Тренировочная, изменить")
+            currentToday = day2
+            h.todayState.value = day2
+            h.clock.settle(h.scene)
+            // After midnight the rule is collected again for the new day.
+            h.waitForDesc("Тип дня: Тренировочная, изменить")
         } finally {
             h.close()
         }

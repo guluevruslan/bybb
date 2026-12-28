@@ -39,7 +39,7 @@ internal fun rememberFoodDayContext(
     ) { source.norms }
     val trainingDaysState = collectLoaded<(LocalDate) -> Boolean>(
         initial = { _: LocalDate -> false },
-        effectKeys = listOf(source),
+        effectKeys = listOf(source, today),
         loadedKey = source,
         valueKey = source,
         onFailed = onFailed,

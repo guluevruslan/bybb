@@ -100,9 +100,11 @@ class CalculatorTest {
         assertEquals(2136, result.maintainKcal)
         assertEquals(1780, result.targetKcal)
         assertTrue(result.limited)
-        // Protein 1.8*80 = 144, fat 0.9*80 = 72,
-        // carbs = (1780 - 4*144 - 9*72) / 4 = (1780 - 576 - 648) / 4 = 139.
-        assertEquals(Macros(144, 72, 139), result.macros)
+        // The goal 75 kg is below the current 80 kg, so protein and fat use the goal:
+        // protein 1.8*75 = 135, fat 0.9*75 = 67.5 -> floor 67,
+        // carbs = (1780 - 4*135 - 9*67) / 4 = (1780 - 540 - 603) / 4 = 159.25 -> 159.
+        assertEquals(Macros(135, 67, 159), result.macros)
+        assertEquals(1779, result.macros.kcal)
         assertEquals(16, result.weeks)
     }
 
@@ -170,7 +172,10 @@ class CalculatorTest {
     fun carbsAreNeverNegative() {
         // Katch, 300 kg, 70 % fat: 370 + 21.6 * 300 * 0.3 = 370 + 1944 = 2314.
         // Maintain LOW: 2314 * 1.2 = 2776.8 -> 2777.
-        // Protein 1.8*300 = 540, fat 0.9*300 = 270: 4*540 + 9*270 = 4590 > 2777, carbs 0.
+        // Protein 1.8*300 = 540, fat 0.9*300 = 270: 4*540 + 9*270 = 4590 over 75 % =
+        // 2082.6, so both are scaled by 2082.6 / 4590 = 0.45373:
+        // protein 245.01 -> 245, fat 122.51 -> 122, carbs = (2777 - 980 - 1098) / 4 =
+        // 174.75 -> 175 (25.2 % of the target).
         val input = CalculatorInput(
             sex = Sex.MALE,
             ageYears = 30,
@@ -185,7 +190,94 @@ class CalculatorTest {
         val result = Calculator.calculate(input)
         assertEquals(2314, result.restingKcal)
         assertEquals(2777, result.maintainKcal)
-        assertEquals(Macros(540, 270, 0), result.macros)
+        assertEquals(Macros(245, 122, 175), result.macros)
+        assertEquals(2778, result.macros.kcal)
+    }
+
+    @Test
+    fun proteinAndFatUseTheGoalWeightWhenLosingWeight() {
+        // Woman, 65 years, 160 cm, 100 kg, low activity, Mifflin, goal 70 kg, 0.5 kg a week.
+        // Resting: 10*100 + 6.25*160 - 5*65 - 161 = 1514.
+        // Maintain: 1514 * 1.2 = 1816.8; target 1816.8 - 550 = 1266.8, below resting,
+        // so the target is 1514.
+        // Goal 70 kg is below 100 kg: protein 1.8*70 = 126, fat 0.9*70 = 63,
+        // carbs = (1514 - 4*126 - 9*63) / 4 = 443 / 4 = 110.75 -> 111.
+        val input = CalculatorInput(
+            sex = Sex.FEMALE,
+            ageYears = 65,
+            heightMillimetres = 1600,
+            weightTenthsKg = 1000,
+            activity = Activity.LOW,
+            formula = Formula.MIFFLIN,
+            goalWeightTenthsKg = 700,
+            tempoHundredthsKgPerWeek = 50,
+        )
+        val result = Calculator.calculate(input)
+        assertEquals(1514, result.targetKcal)
+        assertTrue(result.limited)
+        assertEquals(Macros(126, 63, 111), result.macros)
+        assertEquals(1515, result.macros.kcal)
+    }
+
+    @Test
+    fun proteinAndFatUseTheCurrentWeightWhenNotLosingWeight() {
+        // Goal 85 kg is above 80 kg: protein and fat follow the current 80 kg.
+        val result = Calculator.calculate(male(goal = 850, tempo = 50))
+        assertEquals(144, result.macros.protein)
+        assertEquals(72, result.macros.fat)
+        // Goal equal to the current weight follows the current weight too.
+        val keeping = Calculator.calculate(male(goal = 800, tempo = 50))
+        assertEquals(144, keeping.macros.protein)
+        assertEquals(72, keeping.macros.fat)
+    }
+
+    @Test
+    fun macrosMatchTheTargetOnAGrid() {
+        val sexes = listOf(Sex.FEMALE, Sex.MALE)
+        val activities = Activity.entries
+        val formulas = listOf(Formula.MIFFLIN, Formula.HARRIS, Formula.KATCH)
+        val ages = listOf(18, 35, 65)
+        val heights = listOf(1500, 1750, 2000)
+        val weights = listOf(450, 800, 1200)
+        val goals = listOf(400, 600, 800, 1000, 1400)
+        val tempos = listOf(0, 25, 50, 75)
+        for (sex in sexes) {
+            for (activity in activities) {
+                for (formula in formulas) {
+                    for (age in ages) {
+                        for (height in heights) {
+                            for (weight in weights) {
+                                for (goal in goals) {
+                                    for (tempo in tempos) {
+                                        val input = CalculatorInput(
+                                            sex = sex,
+                                            ageYears = age,
+                                            heightMillimetres = height,
+                                            weightTenthsKg = weight,
+                                            bodyFatTenthsPercent = if (formula == Formula.KATCH) 250 else null,
+                                            activity = activity,
+                                            formula = formula,
+                                            goalWeightTenthsKg = goal,
+                                            tempoHundredthsKgPerWeek = tempo,
+                                        )
+                                        val result = Calculator.calculate(input)
+                                        val macros = result.macros
+                                        assertTrue(
+                                            kotlin.math.abs(macros.kcal - result.targetKcal) <= 2,
+                                            "macros $macros do not match target ${result.targetKcal} for $input",
+                                        )
+                                        assertTrue(
+                                            4.0 * macros.carbs >= result.targetKcal * 0.25 - 2.5,
+                                            "carbs ${macros.carbs} are under a quarter of ${result.targetKcal} for $input",
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test

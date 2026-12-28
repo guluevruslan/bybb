@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.body.HEIGHT_MIN_MILLIMETRES
 import io.github.guluevruslan.bybb.core.body.Sex
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** Daily activity levels and their multipliers. */
@@ -92,6 +93,15 @@ object Calculator {
     /** The smallest pace that gives a number of weeks. */
     const val MIN_PACE_KG_PER_WEEK = 0.05
 
+    /** The smallest share of the target calories that carbohydrates always get. */
+    const val MIN_CARBS_SHARE = 0.25
+
+    /** Grams of protein per kilogram of the macro weight. */
+    const val PROTEIN_G_PER_KG = 1.8
+
+    /** Grams of fat per kilogram of the macro weight. */
+    const val FAT_G_PER_KG = 0.9
+
     fun calculate(input: CalculatorInput): CalculatorResult {
         val weightKg = input.weightTenthsKg / 10.0
         val heightCm = input.heightMillimetres / 10.0
@@ -106,10 +116,22 @@ object Calculator {
         }
         val rawTarget = maintain + direction * tempoKgPerWeek * KCAL_PER_KG_PER_WEEK
         val target = maxOf(rawTarget, resting)
-        val protein = 1.8 * weightKg
-        val fat = 0.9 * weightKg
-        val carbs = ((target - 4.0 * protein - 9.0 * fat) / 4.0).coerceAtLeast(0.0)
         val goalKg = input.goalWeightTenthsKg / 10.0
+        // Protein and fat follow the goal weight when losing weight, otherwise the current weight.
+        val macroWeightKg = if (input.goalWeightTenthsKg < input.weightTenthsKg) goalKg else weightKg
+        var protein = PROTEIN_G_PER_KG * macroWeightKg
+        var fat = FAT_G_PER_KG * macroWeightKg
+        val proteinFatKcal = 4.0 * protein + 9.0 * fat
+        val maxMacroKcal = (1.0 - MIN_CARBS_SHARE) * target
+        if (proteinFatKcal > maxMacroKcal) {
+            val factor = maxMacroKcal / proteinFatKcal
+            protein *= factor
+            fat *= factor
+        }
+        val targetKcal = target.roundToInt()
+        val proteinGrams = floorMacros(protein)
+        val fatGrams = floorMacros(fat)
+        val carbs = ((targetKcal - 4 * proteinGrams - 9 * fatGrams) / 4.0).coerceAtLeast(0.0)
         val realPace = abs(target - maintain) / KCAL_PER_KG_PER_WEEK
         val weeks = if (direction == 0 || realPace <= MIN_PACE_KG_PER_WEEK) {
             null
@@ -119,10 +141,10 @@ object Calculator {
         return CalculatorResult(
             restingKcal = resting.roundToInt(),
             maintainKcal = maintain.roundToInt(),
-            targetKcal = target.roundToInt(),
+            targetKcal = targetKcal,
             macros = Macros(
-                protein = roundMacros(protein),
-                fat = roundMacros(fat),
+                protein = proteinGrams,
+                fat = fatGrams,
                 carbs = roundMacros(carbs),
             ),
             weeks = weeks,
@@ -154,4 +176,6 @@ object Calculator {
     }
 
     private fun roundMacros(value: Double): Int = value.roundToInt().coerceIn(Macros.MIN, Macros.MAX)
+
+    private fun floorMacros(value: Double): Int = floor(value).toInt().coerceIn(Macros.MIN, Macros.MAX)
 }

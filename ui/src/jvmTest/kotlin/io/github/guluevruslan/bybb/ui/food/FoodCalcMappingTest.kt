@@ -105,9 +105,9 @@ class FoodCalcMappingTest {
         assertTrue(view.canTake)
         assertNull(view.minorNote)
         val result = assertNotNull(view.result)
-        assertEquals(Macros(122, 61, 95), result.macros)
+        assertEquals(Macros(111, 55, 120), result.macros)
         assertEquals("1\u00A0419\u00A0ккал", result.targetText)
-        assertEquals("Б\u00A0122  Ж\u00A061  У\u00A095", result.macrosText)
+        assertEquals("Б\u00A0111  Ж\u00A055  У\u00A0120", result.macrosText)
         assertEquals("Цель 62 кг примерно через 13 недель", result.goalText)
         assertEquals(
             "Покой 1\u00A0419\u00A0ккал · Поддержание 1\u00A0951\u00A0ккал",
@@ -134,7 +134,7 @@ class FoodCalcMappingTest {
         assertEquals("Weight and body fat (25%) from January 19", view.paramsCardSubtitle)
         val result = assertNotNull(view.result)
         assertEquals("1,419\u00A0kcal", result.targetText)
-        assertEquals("P\u00A0122  F\u00A061  C\u00A095", result.macrosText)
+        assertEquals("P\u00A0111  F\u00A055  C\u00A0120", result.macrosText)
         assertEquals("Goal 62 kg in about 13 weeks", result.goalText)
         assertEquals("Resting 1,419\u00A0kcal · Maintaining 1,951\u00A0kcal", result.restingText)
         assertEquals("The norm does not go below resting", result.limitedText)
@@ -157,7 +157,7 @@ class FoodCalcMappingTest {
         val result = assertNotNull(view.result)
         assertEquals("1\u00A0419\u00A0ккал", result.targetText)
         assertEquals("Ниже покоя норма не опускается", result.limitedText)
-        assertEquals(Macros(122, 61, 95), result.macros)
+        assertEquals(Macros(111, 55, 120), result.macros)
         // Body fat is unknown in the manual form, so Katch-McArdle is dimmed.
         val katch = view.formulaRows.first { it.formula == Formula.KATCH }
         assertFalse(katch.enabled)
@@ -244,7 +244,7 @@ class FoodCalcMappingTest {
         assertFalse(enabled.formulaRows.first { it.formula == Formula.MIFFLIN }.selected)
         val result = assertNotNull(enabled.result)
         assertEquals("1\u00A0473\u00A0ккал", result.targetText)
-        assertEquals(Macros(122, 61, 108), result.macros)
+        assertEquals(Macros(111, 55, 134), result.macros)
         assertNull(result.limitedText)
     }
 

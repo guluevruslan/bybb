@@ -338,6 +338,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_norm WHERE id = :id")
     suspend fun choiceNormById(id: String): FoodNormEntity?
 
+    @Query("SELECT value FROM device_setting WHERE `key` = :key")
+    suspend fun deviceValue(key: String): String?
+
     /**
      * Stores the choice of the day. For a day before [todayEpoch] the saved snapshot is
      * rewritten in the same transaction: the chosen norm as it is now, "no norm", or
@@ -363,7 +366,11 @@ interface FoodDao {
                         entity.toNorm(dates[entity.id].orEmpty())
                     }
                     val day = LocalDate.fromEpochDays(dayEpoch)
-                    ownerOf(norms, day, isTraining)?.let { SavedNorm(it.name, it.color, it.macros) }
+                    val remembered = parseRememberedTrainingDay(
+                        deviceValue(SettingKeys.FOOD_TRAINING_DAY),
+                    )
+                    ownerOf(norms, day, trainingWithRemembered(remembered, isTraining))
+                        ?.let { SavedNorm(it.name, it.color, it.macros) }
                 }
             }
             row.copy(

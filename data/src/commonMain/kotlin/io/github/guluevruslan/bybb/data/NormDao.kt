@@ -219,11 +219,22 @@ interface NormDao {
         }
     }
 
-    @Query("SELECT DISTINCT day FROM food_entry WHERE day < :todayEpoch")
-    suspend fun entryDaysBefore(todayEpoch: Int): List<Int>
+    @Query("SELECT * FROM food_day WHERE saved = 0 AND day < :todayEpoch " +
+        "AND EXISTS (SELECT 1 FROM food_entry WHERE food_entry.day = food_day.day) ORDER BY day")
+    suspend fun unsavedEntryRowsBefore(todayEpoch: Int): List<FoodDayEntity>
+
+    @Query("SELECT DISTINCT day FROM food_entry WHERE day < :todayEpoch " +
+        "AND NOT EXISTS (SELECT 1 FROM food_day WHERE food_day.day = food_entry.day) ORDER BY day")
+    suspend fun entryDaysWithoutRowBefore(todayEpoch: Int): List<Int>
 
     @Query("SELECT * FROM food_day WHERE day = :day")
     suspend fun dayRow(day: Int): FoodDayEntity?
+
+    @Query("SELECT value FROM device_setting WHERE `key` = :key")
+    suspend fun deviceValue(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putDeviceSetting(setting: DeviceSettingEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putDayRow(row: FoodDayEntity)
@@ -233,10 +244,40 @@ interface NormDao {
 
     /**
      * Saves the norm that was valid on every past day that has entries and no snapshot yet.
+     * The remembered training state of one past day wins over the rule for that day.
      * Days without a norm are saved as "no norm". Days already saved stay untouched.
      */
     @Transaction
     suspend fun freezePastDays(
+        todayEpoch: Int,
+        isTraining: (LocalDate) -> Boolean,
+    ) {
+        val remembered = parseRememberedTrainingDay(deviceValue(SettingKeys.FOOD_TRAINING_DAY))
+        freezePastDaysUsing(todayEpoch, trainingWithRemembered(remembered, isTraining))
+    }
+
+    /**
+     * Freezes the past days and then remembers the training state of [todayEpoch], in one
+     * transaction. The training state of a day already remembered wins when that day is
+     * frozen; all other past days use [isTraining].
+     */
+    @Transaction
+    suspend fun freezePastDaysAndRememberToday(
+        todayEpoch: Int,
+        isTraining: (LocalDate) -> Boolean,
+    ) {
+        val remembered = parseRememberedTrainingDay(deviceValue(SettingKeys.FOOD_TRAINING_DAY))
+        freezePastDaysUsing(todayEpoch, trainingWithRemembered(remembered, isTraining))
+        val today = LocalDate.fromEpochDays(todayEpoch)
+        putDeviceSetting(
+            DeviceSettingEntity(
+                SettingKeys.FOOD_TRAINING_DAY,
+                encodeRememberedTrainingDay(todayEpoch, isTraining(today)),
+            ),
+        )
+    }
+
+    private suspend fun freezePastDaysUsing(
         todayEpoch: Int,
         isTraining: (LocalDate) -> Boolean,
     ) {
@@ -245,9 +286,10 @@ interface NormDao {
             entity.toNorm(dateMap[entity.id].orEmpty())
         }
         val today = LocalDate.fromEpochDays(todayEpoch)
-        for (epochDay in entryDaysBefore(todayEpoch)) {
-            val existing = dayRow(epochDay)
-            if (existing?.saved == true) continue
+        val existingRows = unsavedEntryRowsBefore(todayEpoch).associateBy { it.day }
+        val pendingDays = (existingRows.keys + entryDaysWithoutRowBefore(todayEpoch)).sorted()
+        for (epochDay in pendingDays) {
+            val existing = existingRows[epochDay]
             val row = existing ?: FoodDayEntity(day = epochDay)
             val day = LocalDate.fromEpochDays(epochDay)
             val target = resolveDay(
@@ -269,4 +311,34 @@ interface NormDao {
             if (existing == null) putDayRow(updated) else updateDayRow(updated)
         }
     }
+}
+
+/** The remembered training state of one day. */
+internal data class RememberedTrainingDay(val epochDay: Int, val training: Boolean)
+
+internal fun encodeRememberedTrainingDay(epochDay: Int, training: Boolean): String =
+    "$epochDay:${if (training) 1 else 0}"
+
+/** Parses the stored value; a broken value counts as no remembered day. */
+internal fun parseRememberedTrainingDay(raw: String?): RememberedTrainingDay? {
+    val parts = raw?.split(':') ?: return null
+    if (parts.size != 2) return null
+    val epochDay = parts[0].toIntOrNull() ?: return null
+    val date = runCatching { LocalDate.fromEpochDays(epochDay) }.getOrNull() ?: return null
+    if (date.year !in 1..9999) return null
+    val training = when (parts[1]) {
+        "0" -> false
+        "1" -> true
+        else -> return null
+    }
+    return RememberedTrainingDay(epochDay, training)
+}
+
+internal fun trainingWithRemembered(
+    remembered: RememberedTrainingDay?,
+    isTraining: (LocalDate) -> Boolean,
+): (LocalDate) -> Boolean {
+    if (remembered == null) return isTraining
+    val day = LocalDate.fromEpochDays(remembered.epochDay)
+    return { date -> if (date == day) remembered.training else isTraining(date) }
 }

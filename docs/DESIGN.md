@@ -220,6 +220,8 @@ Decided by the user:
 - Every day keeps the norm that was valid on it. Changed numbers or days of a norm apply from today and never change the past.
 - **Training day** means a workout in the plan of this day or a recorded workout. A planned workout can be removed for one day
   (in the diary on the norm of the day, and in the workout calendar) and returned; the norm follows at once.
+- A day keeps the training state it had while it was today (user, 28 December 2026): the start day of the running workout
+  counts as a training day by its stored offset, and the state of the current day is remembered in the device settings.
 - **Totals** for a week or a month: average calories per day over finished days with records, a bar per day with its norm and
   the part over it, numbers of days within the norm (5% to either side), above and below it, average protein, fat and
   carbohydrates, and a list. A tap on a day shows its numbers and opens it. Without a norm the same screen has no norm lines.
@@ -272,6 +274,9 @@ Decided by the user:
   confirm. Without a norm: only the checklist of meals. Then the diary opens.
 - The name of a norm, meal list, product or dish is typed right in the heading of its screen.
 - The calculator takes its data from the future page with body parameters or by hand.
+- The calculator counts protein and fat from the goal weight when it is below the current weight, otherwise from the current
+  weight, and gives carbohydrates at least 25% of the target calories, reducing protein and fat together when needed
+  (user, 28 December 2026).
 - Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
   too can be the same every day, weekly or free over a month. It is a list of meals, not a ready menu.
 - Names of the meals in an own list can be changed, and the order is changed by dragging.

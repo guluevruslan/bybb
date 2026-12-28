@@ -22,8 +22,8 @@ import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabase
 import io.github.guluevruslan.bybb.data.openSnapshotFile
 import io.github.guluevruslan.bybb.data.retry.retryOnFailure
+import io.github.guluevruslan.bybb.data.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
-import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import java.io.File
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -89,14 +89,16 @@ class BybbApplication : Application() {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
     /**
-     * A training day has a planned workout in the calendar or a finished workout. A day
-     * removed from the plan by hand is not a training day.
+     * A training day has a planned workout in the calendar, a finished workout or the
+     * start day of the running workout. A day removed from the plan by hand is not a
+     * training day.
      */
     private suspend fun trainingDays(): (LocalDate) -> Boolean =
         trainingDaysRule(
             today = todayDate(),
             programs = programs.programs.first(),
             history = workouts.history.first(),
+            running = workouts.running.first(),
         )
 
     /** The process scope used by reminder broadcasts and flows. */
@@ -170,6 +172,18 @@ class BybbApplication : Application() {
                     if (programId != null) {
                         ReminderNotifications.cancel(this@BybbApplication, programId)
                     }
+                    succeeded()
+                }
+            }
+        }
+        scope.launch {
+            retryOnFailure { succeeded ->
+                combine(
+                    programs.programs,
+                    workouts.history,
+                    workouts.running,
+                ) { _, _, _ -> Unit }.collect {
+                    norms.freezePastDays()
                     succeeded()
                 }
             }
