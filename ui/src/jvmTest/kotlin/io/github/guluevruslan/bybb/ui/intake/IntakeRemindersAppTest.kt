@@ -2,6 +2,8 @@ package io.github.guluevruslan.bybb.ui.intake
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -43,10 +45,13 @@ import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,6 +105,7 @@ class IntakeRemindersAppTest {
         onEnableNotifications: () -> Unit = {},
     ) {
         val clock = Clock()
+        private var pointerTime = 1_000L
         val scene = testScene(width = 390, height = 1600, density = Density(1f)) {
             BybbApp(
                 state = state,
@@ -146,6 +152,39 @@ class IntakeRemindersAppTest {
             assertEquals(IntakePage.EDITOR, state.intake.page)
         }
 
+        private fun press(position: Offset, waitMs: Long = 50) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(PointerEventType.Press, position, timeMillis = pointerTime)
+            clock.render(scene)
+        }
+
+        private fun move(position: Offset, waitMs: Long = 100) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(PointerEventType.Move, position, timeMillis = pointerTime)
+            clock.render(scene)
+        }
+
+        private fun release(position: Offset, waitMs: Long = 100) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(PointerEventType.Release, position, timeMillis = pointerTime)
+            clock.render(scene)
+        }
+
+        fun dragWheel(label: String, rows: Float) {
+            val bounds = scene.nodeByDescription(label).boundsInRoot
+            val start = bounds.center
+            val end = Offset(start.x, start.y - rows * 48f)
+            press(start)
+            val steps = maxOf(2, round(abs(rows) * 2f).toInt())
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                move(Offset(start.x, start.y + (end.y - start.y) * fraction), waitMs = 100)
+            }
+            move(end, waitMs = 300)
+            release(end, waitMs = 200)
+            clock.settle(scene)
+        }
+
         fun clickNode(node: SemanticsNode) {
             val center = node.boundsInRoot.center
             clock.click(scene, center.x, center.y)
@@ -154,6 +193,28 @@ class IntakeRemindersAppTest {
 
         fun clickText(text: String) {
             clickNode(scene.nodeByText(text))
+        }
+
+        fun scrollToText(text: String) {
+            repeat(60) {
+                val node = scene.nodes().firstOrNull { it.text() == text }
+                if (node != null && node.boundsInRoot.bottom <= 1520f) {
+                    settle()
+                    return
+                }
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(195f, 600f),
+                    scrollDelta = Offset(0f, 10f),
+                )
+                clock.render(scene)
+            }
+            settle()
+        }
+
+        fun clickTextInPage(text: String) {
+            scrollToText(text)
+            clickText(text)
         }
 
         fun clickRowPrefix(prefix: String) {
@@ -173,6 +234,19 @@ class IntakeRemindersAppTest {
                 DraftTime(2, LocalTime(20, 0), "1"),
             ),
             reminder = IntakeReminder(on = true),
+            initial = null,
+        )
+        return base.copy(initial = base)
+    }
+
+    private fun draftWithTimes(
+        times: List<LocalTime>,
+        beforeMinutes: Int? = null,
+    ): IntakeDraft {
+        val fresh = newIntakeDraft("Омега-3", today)
+        val base = fresh.copy(
+            times = times.mapIndexed { index, time -> DraftTime(index + 1, time, "1") },
+            reminder = IntakeReminder(on = true, beforeMinutes = beforeMinutes),
             initial = null,
         )
         return base.copy(initial = base)
@@ -252,7 +326,7 @@ class IntakeRemindersAppTest {
         val h = Harness()
         try {
             h.openEditor(draftWithTwoTimes())
-            assertTrue(h.scene.hasText("Напоминания Включены"))
+            assertTrue(h.scene.hasText("Напоминания В момент приёма Включены"))
             h.clickRowPrefix("Напоминания")
             assertTrue(h.state.intake.editorReminders)
             assertTrue(h.scene.hasText("Напоминания"))
@@ -318,14 +392,14 @@ class IntakeRemindersAppTest {
             assertFalse(h.state.intake.editorReminders)
             assertFalse(h.state.intake.editorAsk)
             assertEquals(IntakePage.EDITOR, h.state.intake.page)
-            assertTrue(h.scene.hasText("Напоминания Включены"))
+            assertTrue(h.scene.hasText("Напоминания В момент приёма Включены"))
             h.clickRowPrefix("Напоминания")
             assertTrue(h.state.intake.editorReminders)
 
             h.clickText("Готово")
             assertFalse(h.state.intake.editorReminders)
             assertEquals(IntakePage.EDITOR, h.state.intake.page)
-            assertTrue(h.scene.hasText("Напоминания Включены"))
+            assertTrue(h.scene.hasText("Напоминания В момент приёма Включены"))
 
             h.clickText("Сохранить")
             h.waitUntil { h.intake.calls.contains("save") }
@@ -588,7 +662,7 @@ class IntakeRemindersAppTest {
 
             h.clickText("Готово")
             h.settle()
-            assertTrue(h.scene.hasText("Напоминания Включены"))
+            assertTrue(h.scene.hasText("Напоминания В момент приёма Включены"))
             assertTrue(h.scene.hasText("Уведомления о приёме выключены в настройках"))
             assertTrue(h.scene.hasText("Открыть настройки"))
         } finally {
@@ -624,6 +698,181 @@ class IntakeRemindersAppTest {
             assertTrue(h.scene.hasText("Уведомления о приёме выключены в настройках"))
         } finally {
             h.close()
+        }
+    }
+
+    @Test
+    fun leadTimeChipShowsRealTimesAndAtTimeChoice() = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openEditor(draftWithTimes(listOf(LocalTime(9, 0))))
+            h.clickRowPrefix("Напоминания")
+            assertTrue(h.scene.hasText("Когда напомнить"))
+            assertTrue(h.scene.hasText("В момент приёма"))
+            assertTrue(h.scene.hasText("Заранее"))
+            assertTrue(h.scene.hasText("Пора принять В 09:00"))
+
+            h.clickText("Заранее")
+            assertNotNull(h.state.intake.leadSheet)
+            assertEquals(15, h.state.intake.leadSheet?.minutes)
+            assertEquals(false, h.state.intake.leadSheet?.own)
+            assertTrue(h.scene.hasText("За сколько напомнить"))
+            assertTrue(h.scene.hasText("5 мин"))
+            assertTrue(h.scene.hasText("15 мин"))
+            assertTrue(h.scene.hasText("1 ч"))
+            assertTrue(h.scene.hasText("Своё время"))
+
+            // Closing without Done changes nothing.
+            h.state.back()
+            h.settle()
+            assertNull(h.state.intake.leadSheet)
+            assertNull(h.state.intake.editor?.reminder?.beforeMinutes)
+            assertTrue(h.scene.hasText("Пора принять В 09:00"))
+
+            h.clickTextInPage("Заранее")
+            h.clickText("15 мин")
+            h.clickText("Готово")
+            assertNull(h.state.intake.leadSheet)
+            assertEquals(15, h.state.intake.editor?.reminder?.beforeMinutes)
+            assertTrue(h.scene.hasText("Заранее За 15 мин"))
+            assertTrue(h.scene.hasText("Пора принять В 08:45"))
+
+            h.clickTextInPage("В момент приёма")
+            assertNull(h.state.intake.editor?.reminder?.beforeMinutes)
+            assertTrue(h.scene.hasText("Пора принять В 09:00"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun ownTimeAndBackClosesWheelsThenSheet() = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openEditor(draftWithTimes(listOf(LocalTime(9, 0)), beforeMinutes = 15))
+            h.clickRowPrefix("Напоминания")
+            assertTrue(h.scene.hasText("Заранее За 15 мин"))
+
+            h.clickTextInPage("Заранее За 15 мин")
+            assertNotNull(h.state.intake.leadSheet)
+            h.clickText("Своё время")
+            assertEquals(true, h.state.intake.leadSheet?.ownOpen)
+            assertNotNull(h.scene.nodeByDescription("Часы"))
+            assertNotNull(h.scene.nodeByDescription("Минуты"))
+
+            // Back closes the wheels, then the sheet, changing nothing.
+            h.state.back()
+            h.settle()
+            assertEquals(false, h.state.intake.leadSheet?.ownOpen)
+            assertNotNull(h.state.intake.leadSheet)
+            h.state.back()
+            h.settle()
+            assertNull(h.state.intake.leadSheet)
+            assertEquals(15, h.state.intake.editor?.reminder?.beforeMinutes)
+
+            h.clickTextInPage("Заранее За 15 мин")
+            h.clickText("Своё время")
+            h.dragWheel("Часы", 1f)
+            h.clickText("Готово")
+            assertEquals(false, h.state.intake.leadSheet?.ownOpen)
+            assertEquals(true, h.state.intake.leadSheet?.own)
+            assertEquals(75, h.state.intake.leadSheet?.minutes)
+            assertTrue(h.scene.hasText("Своё время: 1 ч 15 мин"))
+            h.clickText("Готово")
+            assertNull(h.state.intake.leadSheet)
+            assertEquals(75, h.state.intake.editor?.reminder?.beforeMinutes)
+            assertTrue(h.scene.hasText("Заранее За 1 ч 15 мин"))
+            assertTrue(h.scene.hasText("Пора принять В 07:45"))
+
+            // Closing the sheet after another chip changes nothing.
+            h.clickTextInPage("Заранее За 1 ч 15 мин")
+            h.clickText("30 мин")
+            h.state.back()
+            h.settle()
+            assertNull(h.state.intake.leadSheet)
+            assertEquals(75, h.state.intake.editor?.reminder?.beforeMinutes)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun reminderTimesInRussianNameRealTimesAndDayBefore() = withLocale(ru) {
+        val same = Harness()
+        try {
+            same.openEditor(
+                draftWithTimes(listOf(LocalTime(9, 0), LocalTime(23, 50)), beforeMinutes = 15),
+            )
+            same.clickRowPrefix("Напоминания")
+            assertTrue(same.scene.hasText("Пора принять В 08:45 и в 23:35"))
+        } finally {
+            same.close()
+        }
+        val previous = Harness()
+        try {
+            previous.openEditor(
+                draftWithTimes(listOf(LocalTime(0, 10), LocalTime(9, 0)), beforeMinutes = 15),
+            )
+            previous.clickRowPrefix("Напоминания")
+            assertTrue(previous.scene.hasText("Пора принять Накануне в 23:55 и в 08:45"))
+        } finally {
+            previous.close()
+        }
+    }
+
+    @Test
+    fun reminderTimesInEnglishNameRealTimesAndDayBefore() = withLocale(Locale.ENGLISH) {
+        val same = Harness()
+        try {
+            same.openEditor(
+                draftWithTimes(listOf(LocalTime(9, 0), LocalTime(23, 50)), beforeMinutes = 15),
+            )
+            same.clickRowPrefix("Reminders")
+            assertTrue(same.scene.hasText("Time to take At 08:45 and 23:35"))
+        } finally {
+            same.close()
+        }
+        val previous = Harness()
+        try {
+            previous.openEditor(
+                draftWithTimes(listOf(LocalTime(0, 10), LocalTime(9, 0)), beforeMinutes = 15),
+            )
+            previous.clickRowPrefix("Reminders")
+            assertTrue(previous.scene.hasText("Time to take The day before at 23:55 and at 08:45"))
+        } finally {
+            previous.close()
+        }
+    }
+
+    @Test
+    fun leadSheetAndChosenTimeSurviveAppStateRestore(): Unit = withLocale(ru) {
+        val h = Harness()
+        var saved: Any? = null
+        try {
+            h.openEditor(draftWithTwoTimes())
+            h.clickRowPrefix("Напоминания")
+            h.clickTextInPage("Заранее")
+            h.clickText("30 мин")
+            assertEquals(30, h.state.intake.leadSheet?.minutes)
+            saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(h.state) }
+            }
+        } finally {
+            h.close()
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertTrue(restored.intake.editorReminders)
+        assertEquals(LeadSheetDraft(minutes = 30), restored.intake.leadSheet)
+        assertNull(restored.intake.editor?.reminder?.beforeMinutes)
+
+        val second = Harness(state = restored)
+        try {
+            second.settle()
+            assertTrue(second.scene.hasText("За сколько напомнить"))
+            second.clickText("Готово")
+            assertEquals(30, restored.intake.editor?.reminder?.beforeMinutes)
+        } finally {
+            second.close()
         }
     }
 }

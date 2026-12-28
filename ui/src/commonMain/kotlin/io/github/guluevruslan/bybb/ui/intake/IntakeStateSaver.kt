@@ -38,6 +38,7 @@ internal fun saveIntakeState(state: IntakeState): HashMap<String, Any> = savedMa
     "editorStartCalendar" to state.editorStartCalendar,
     "repeatSheet" to state.repeatSheet?.let(::saveRepeatSheet),
     "courseSheet" to state.courseSheet?.let(::saveCourseSheet),
+    "leadSheet" to state.leadSheet?.let(::saveLeadSheet),
     "itemMonth" to state.itemMonth?.let(::formatYearMonth),
     "itemAsk" to state.itemAsk?.name,
     "rootDay" to state.rootDay?.toString(),
@@ -94,6 +95,11 @@ internal fun restoreIntakeState(values: Map<*, *>?): IntakeState {
     } else {
         null
     }
+    val restoredLead = if (editor != null && reminders && restoredRepeat == null && restoredCourse == null) {
+        root.childOrNull("leadSheet")?.let(::restoreLeadSheet)
+    } else {
+        null
+    }
     val startCalendar = editor != null &&
         restoredRepeat == null &&
         restoredCourse == null &&
@@ -122,6 +128,7 @@ internal fun restoreIntakeState(values: Map<*, *>?): IntakeState {
         editorAsk = ask,
         repeatSheet = restoredRepeat,
         courseSheet = restoredCourse,
+        leadSheet = restoredLead,
         itemMonth = itemMonth,
         itemAsk = itemAsk,
         rootDay = root.date("rootDay"),
@@ -193,6 +200,21 @@ private fun restoreRepeatSheet(values: SavedValues): RepeatSheetDraft? {
         breakOn = values.string("breakOn") ?: "10",
         breakOff = values.string("breakOff") ?: "5",
         breakUnit = values.enumOf<PeriodUnit>("breakUnit") ?: PeriodUnit.DAY,
+    )
+}
+
+private fun saveLeadSheet(sheet: LeadSheetDraft): HashMap<String, Any> = savedMap(
+    "minutes" to sheet.minutes,
+    "own" to sheet.own,
+    "ownOpen" to sheet.ownOpen,
+)
+
+private fun restoreLeadSheet(values: SavedValues): LeadSheetDraft? {
+    val minutes = values.int("minutes")?.takeIf { it in 1..LEAD_MINUTES_MAX } ?: return null
+    return LeadSheetDraft(
+        minutes = minutes,
+        own = values.boolean("own") ?: false,
+        ownOpen = values.boolean("ownOpen") ?: false,
     )
 }
 

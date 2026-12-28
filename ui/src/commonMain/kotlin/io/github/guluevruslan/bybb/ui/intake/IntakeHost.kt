@@ -542,6 +542,14 @@ fun IntakeHost(
                             },
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             notificationsEnabled = notificationsEnabled,
+                            leadSheet = state.leadSheet,
+                            onOpenLead = state::openLeadSheet,
+                            onCloseLead = state::closeLeadSheet,
+                            onLeadMinutes = state::changeLeadMinutes,
+                            onOpenLeadOwn = state::openLeadOwnTime,
+                            onCloseLeadOwn = state::closeLeadOwnTime,
+                            onLeadOwnMinutes = state::setLeadOwnTime,
+                            onDoneLead = state::finishLeadSheet,
                         )
                     } else {
                         IntakeEditorScreen(

@@ -143,7 +143,14 @@ mailbox made by the user, never a personal one.
   and stop before the first moment of the next intake of the item and 24 hours after the first moment. The first moment always comes,
   even at night. A notification that fires before the intake time starts with that time, "В 09:00: " / "At 09:00: " (once at the
   beginning when the slot has several supplements); if the intake day is the next day, "Завтра в 09:00: " / "Tomorrow at 09:00: ";
-  at or after the time the text stays as before. The screen for the choice comes later.
+  at or after the time the text stays as before. On the reminders page of an item, when the reminder is on, the card "Когда напомнить" /
+  "When to remind" below the mode card chooses "В момент приёма" / "At the time of the intake" or "Заранее" / "In advance"; the second
+  row shows the chosen lead time and opens the sheet "За сколько напомнить" / "How long before" with the chips 5, 10, 15, 30 minutes
+  and 1 hour, "Своё время" / "Own time" with the duration wheels (1 minute to 23 h 59 min; stored values up to 1440 minutes are read
+  and shown) and one button "Done". The first choice is 15 minutes; closing the sheet without "Done" changes nothing; Back closes the
+  wheels and then the sheet. The subtitle under the
+  switch names the real reminder times: an intake at 09:00 with 15 minutes gives 08:45, and a reminder that falls on the previous day
+  says "Накануне в …" / "The day before at …". The editor shows the chosen lead time on its reminder row.
   A course notice (the last day, or the first day after a break) fires together with the first moment of the first intake of that day,
   keeps that intake day even when the reminder fires the day before, and says "Завтра последний приём" / "The last intake is tomorrow"
   or "Перерыв закончился, завтра снова приём" / "The break is over, intakes start again tomorrow" when it fires on the day before.

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.LeadDurationSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -79,16 +80,11 @@ internal fun ReminderLeadSheet(
     onDone: (ScheduleDraft) -> Unit,
     onClose: () -> Unit,
 ) {
-    val lead = draft.ownLead.coerceIn(1, ScheduleDraft.MINUTES_IN_DAY - 1)
-    TimeSheet(
+    LeadDurationSheet(
         title = stringResource(Res.string.how_long_before),
-        first = lead / 60,
-        second = lead % 60,
-        kind = TimeSheetKind.DURATION,
-        onCancel = onClose,
-        onDone = { hours, mins ->
-            onDone(draft.withOwnLead(maxOf(1, hours * 60 + mins)))
-        },
+        minutes = draft.ownLead,
+        onDone = { minutes -> onDone(draft.withOwnLead(minutes)) },
+        onClose = onClose,
     )
 }
 

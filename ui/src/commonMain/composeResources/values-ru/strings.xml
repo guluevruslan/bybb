@@ -963,6 +963,15 @@
     <string name="notify_times_one">В %1$s</string>
     <string name="notify_times_and">%1$s и в %2$s</string>
     <string name="notify_times_comma">%1$s, в %2$s</string>
+    <string name="notify_times_prev">Накануне в %1$s</string>
+    <string name="notify_times_and_prev">%1$s и накануне в %2$s</string>
+    <string name="notify_times_comma_prev">%1$s, накануне в %2$s</string>
+    <string name="notify_times_and_at">%1$s и в %2$s</string>
+    <string name="notify_times_comma_at">%1$s, в %2$s</string>
+    <string name="notify_remind_at_intake">В момент приёма</string>
+    <string name="notify_remind_in_advance">Заранее</string>
+    <string name="notify_remind_own_time">Своё время</string>
+    <string name="notify_remind_own_time_value">Своё время: %1$s</string>
     <string name="notify_interval_less">%1$s: на 15 минут меньше</string>
     <string name="notify_interval_more">%1$s: на 15 минут больше</string>
     <string name="feedback_intro">Нашли ошибку или есть идея? Напишите, мы читаем все письма.</string>

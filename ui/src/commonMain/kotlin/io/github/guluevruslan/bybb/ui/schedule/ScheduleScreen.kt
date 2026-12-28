@@ -50,6 +50,7 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.WeekdayRow
+import io.github.guluevruslan.bybb.ui.components.leadReminderText
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.break_title
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_date_hint

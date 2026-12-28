@@ -20,6 +20,25 @@ val BREAK_RANGE = 1..365
 /** The choices of the "Repeat" sheet in their order. */
 enum class RepeatKind { EVERY_DAY, WEEKDAYS, EVERY_DAYS, BREAKS }
 
+/** The preset lead times of the "How long before" sheet, in minutes. */
+val LEAD_PRESET_MINUTES = listOf(5, 10, 15, 30, 60)
+
+/** The lead time offered first when a supplement has no chosen lead time. */
+const val LEAD_DEFAULT_MINUTES = 15
+
+/** The largest lead time of a supplement reminder: 24 hours. */
+const val LEAD_MINUTES_MAX = 1440
+
+/**
+ * The working values of the "How long before" sheet. [own] selects the own-time chip
+ * instead of a preset, [ownOpen] shows the duration wheels above the sheet.
+ */
+data class LeadSheetDraft(
+    val minutes: Int,
+    val own: Boolean = false,
+    val ownOpen: Boolean = false,
+)
+
 /**
  * The working values of the "Repeat" sheet. Every kind keeps its own values while
  * another kind is selected, so switching back restores them.
