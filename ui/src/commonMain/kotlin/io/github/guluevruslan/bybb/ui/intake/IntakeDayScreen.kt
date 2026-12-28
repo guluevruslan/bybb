@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +40,7 @@ import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.DoneMark
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SectionHeading
@@ -59,8 +59,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_take_all
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
-
-internal val IntakeTakenGreen = Color(0xFF0B7A53)
 
 @Composable
 internal fun IntakeDayScreen(
@@ -410,7 +408,7 @@ private fun SummaryCard(summary: IntakeSummaryView) {
                                 .fillMaxWidth(share)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(IntakeTakenGreen),
+                                .background(colors.done),
                         )
                     }
                 }
@@ -578,39 +576,42 @@ private fun RoundMarkButton(
 ) {
     val colors = BybbTheme.colors
     val shape = CircleShape
-    val base = Modifier
-        .size(48.dp)
-        .clip(shape)
-    val styled = when (row.mark) {
-        IntakeMark.TAKEN -> base.background(IntakeTakenGreen)
-        IntakeMark.SKIPPED -> base.background(colors.buttonOnCard)
-        IntakeMark.WAITING, IntakeMark.UNMARKED -> base.border(2.dp, colors.secondaryText, shape)
-    }
     Box(
-        modifier = styled
+        modifier = Modifier
+            .size(48.dp)
+            .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = row.markDescription },
         contentAlignment = Alignment.Center,
     ) {
         when (row.mark) {
-            IntakeMark.TAKEN -> BybbIcon(
-                icon = BybbIconKind.CHECK,
-                contentDescription = null,
-                size = 20.dp,
-                color = Color.White,
-            )
-            IntakeMark.SKIPPED -> BybbIcon(
-                icon = BybbIconKind.MINUS,
-                contentDescription = null,
-                size = 20.dp,
-                color = colors.text,
-            )
-            IntakeMark.WAITING, IntakeMark.UNMARKED -> BybbIcon(
-                icon = BybbIconKind.CHECK,
-                contentDescription = null,
-                size = 20.dp,
-                color = colors.secondaryText,
-            )
+            IntakeMark.TAKEN -> DoneMark(size = 48.dp, iconSize = 20.dp)
+            IntakeMark.SKIPPED -> Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(colors.buttonOnCard),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.MINUS,
+                    contentDescription = null,
+                    size = 20.dp,
+                    color = colors.text,
+                )
+            }
+            IntakeMark.WAITING, IntakeMark.UNMARKED -> Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .border(2.dp, colors.secondaryText, shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.CHECK,
+                    contentDescription = null,
+                    size = 20.dp,
+                    color = colors.secondaryText,
+                )
+            }
         }
     }
 }

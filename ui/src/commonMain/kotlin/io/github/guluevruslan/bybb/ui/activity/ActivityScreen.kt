@@ -59,6 +59,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -527,15 +528,21 @@ private fun ActivityPrimaryButton(
         elapsed > 0 -> stringResource(Res.string.activity_continue)
         else -> stringResource(Res.string.activity_start)
     }
-    PrimaryButton(
-        text = label,
-        onClick = if (running) onPause else onStart,
-    )
+    if (elapsed >= 1) {
+        SecondaryButton(
+            text = label,
+            onClick = if (running) onPause else onStart,
+        )
+    } else {
+        PrimaryButton(
+            text = label,
+            onClick = if (running) onPause else onStart,
+        )
+    }
 }
 
 @Composable
 private fun ActivityLogButton(elapsed: Int, onLog: () -> Unit) {
-    val colors = BybbTheme.colors
     val enabled = elapsed >= 1
     val label = if (enabled) {
         val time = setText(SetKind.TIME, SetValues(seconds = elapsed), activity = true)
@@ -548,7 +555,5 @@ private fun ActivityLogButton(elapsed: Int, onLog: () -> Unit) {
         onClick = onLog,
         enabled = enabled,
         hint = stringResource(Res.string.activity_log_hint),
-        background = colors.text,
-        textColor = colors.background,
     )
 }

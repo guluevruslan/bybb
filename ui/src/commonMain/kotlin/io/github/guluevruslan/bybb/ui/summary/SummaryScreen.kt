@@ -144,8 +144,6 @@ fun SummaryScreen(
                     PrimaryButton(
                         text = stringResource(Res.string.summary_done),
                         onClick = onDone,
-                        background = colors.text,
-                        textColor = colors.background,
                         modifier = Modifier
                             .widthIn(max = contentWidth)
                             .fillMaxWidth()

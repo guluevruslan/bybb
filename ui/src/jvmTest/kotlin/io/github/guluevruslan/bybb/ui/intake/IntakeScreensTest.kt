@@ -346,7 +346,7 @@ class IntakeScreensTest {
     }
 
     @Test
-    fun intakeEditorNarrowBigFont() {
+    fun intakeEditorNarrowBigFont(): Unit {
         val screens = listOf(
             Triple("intake-editor-320-big-font", 320, 640),
             Triple("intake-editor-360-big-font", 360, 800),

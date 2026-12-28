@@ -68,7 +68,6 @@ import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
-private val TakenGreen = Color(0xFF0B7A53)
 internal val MonthGreenLight = Color(0xFFC0E5CF)
 internal val MonthGreenDark = Color(0xFF1D4A37)
 internal val MonthOrangeLight = Color(0xFFFFD2B0)
@@ -248,7 +247,7 @@ private fun ItemCard(card: IntakeItemCardView) {
                             .fillMaxWidth(share)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(4.dp))
-                            .background(TakenGreen),
+                            .background(colors.done),
                     )
                 }
             }
@@ -416,7 +415,7 @@ internal fun MonthCell(
                         icon = BybbIconKind.CHECK,
                         contentDescription = null,
                         size = 12.dp,
-                        color = if (dark) Color.White else TakenGreen,
+                        color = if (dark) Color.White else colors.doneText,
                         strokeWidth = 3f,
                     )
                     IntakeMonthTone.MISSED -> Text(

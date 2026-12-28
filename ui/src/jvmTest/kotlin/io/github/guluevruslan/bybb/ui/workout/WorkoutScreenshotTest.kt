@@ -13,13 +13,17 @@ import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -309,6 +313,27 @@ class WorkoutScreenshotTest {
                 kotlin.math.abs(nameBaseline - clockBaseline) < 0.5f,
                 "Baselines differ: name=$nameBaseline clock=$clockBaseline",
             )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun doneRowKeepsItsDescription(): Unit = withLocale(Locale.forLanguageTag("ru")) {
+        val state = sampleState()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbTheme(dark = false) {
+                WorkoutContent(state)
+            }
+        }
+        try {
+            scene.frame(1_000_000_000L)
+            scene.frame(1_016_000_000L)
+            val doneRow = scene.nodes().firstOrNull { node ->
+                node.config.valueOrNull(SemanticsProperties.StateDescription) == "Готово" &&
+                    "Тяга штанги в наклоне" in node.text()
+            }
+            assertNotNull(doneRow, "The done workout row lost its description")
         } finally {
             scene.closeFrames()
         }

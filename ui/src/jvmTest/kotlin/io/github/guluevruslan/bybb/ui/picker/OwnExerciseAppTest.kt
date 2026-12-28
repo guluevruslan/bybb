@@ -55,7 +55,7 @@ class OwnExerciseAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
 
     @Test
-    fun ownExerciseIsCreatedWithTheHeadingNameField() = withLocale(ru) {
+    fun ownExerciseIsCreatedWithTheHeadingNameField(): Unit = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val actions = FakeActions(flow)
         val exercises = FakeExercises()

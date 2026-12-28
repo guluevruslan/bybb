@@ -1398,7 +1398,7 @@ private fun RestBar(
                     .width(with(density) { metrics.skipWidthPx.toDp() })
                     .heightIn(min = 60.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colors.text)
+                    .background(colors.field)
                     .clickable(role = Role.Button, onClick = onSkip)
                     .padding(horizontal = rightPad, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
@@ -1410,7 +1410,7 @@ private fun RestBar(
                         fontWeight = FontWeight.W700,
                         fontSize = metrics.skipSp.sp,
                     ),
-                    color = colors.background,
+                    color = colors.text,
                     maxLines = 1,
                     softWrap = false,
                 )

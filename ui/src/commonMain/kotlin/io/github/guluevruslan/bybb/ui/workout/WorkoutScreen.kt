@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -37,9 +36,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.Chevron
+import io.github.guluevruslan.bybb.ui.components.DoneMark
 import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
@@ -347,21 +345,7 @@ private fun WorkoutRowItem(row: WorkoutRow, onClick: () -> Unit) {
             )
         }
         if (done) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(colors.text),
-                contentAlignment = Alignment.Center,
-            ) {
-                BybbIcon(
-                    icon = BybbIconKind.CHECK,
-                    contentDescription = null,
-                    size = 20.dp,
-                    color = colors.background,
-                    strokeWidth = 3f,
-                )
-            }
+            DoneMark(size = 36.dp, iconSize = 20.dp, strokeWidth = 3f)
         } else {
             Chevron(color = textColor)
         }

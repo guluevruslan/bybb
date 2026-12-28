@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -370,8 +369,6 @@ private fun IntakeCalendarRow(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val dark = colors.background == DarkBybbColors.background
-    val checkColor = if (dark) CalendarCheckGreenDark else IntakeTakenGreen
     val timeStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W600,
@@ -456,7 +453,7 @@ private fun IntakeCalendarRow(
                         icon = BybbIconKind.CHECK,
                         contentDescription = row.stateText,
                         size = 20.dp,
-                        color = checkColor,
+                        color = colors.doneText,
                     )
                 }
                 IntakeMark.SKIPPED, IntakeMark.UNMARKED -> {
@@ -474,8 +471,6 @@ private fun IntakeCalendarRow(
         }
     }
 }
-
-private val CalendarCheckGreenDark = Color(0xFF4CC38A)
 
 private fun loadingCalendarCells(month: YearMonth): List<IntakeMonthCellView> {
     val grid = monthGrid(month)
