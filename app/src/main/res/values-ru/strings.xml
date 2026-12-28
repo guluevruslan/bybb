@@ -61,6 +61,7 @@
     <string name="notification_intake_at_time">"В %1$s: "</string>
     <string name="notification_intake_at_time_tomorrow">"Завтра в %1$s: "</string>
     <string name="notification_intake_late">Ещё не отмечено, приём в %1$s</string>
+    <string name="notification_intake_missed_title">Сегодня не отмечено</string>
     <string name="notification_intake_taken">Принято</string>
     <string name="notification_intake_take_all">Принять всё</string>
     <string name="notification_intake_snooze">Через 30 минут</string>

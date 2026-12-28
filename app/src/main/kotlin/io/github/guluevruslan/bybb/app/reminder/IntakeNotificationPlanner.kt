@@ -58,6 +58,28 @@ data class IntakeSlotNotification(
 /** A slot notification on screen and the ids of the items it shows. */
 data class IntakeShownSlot(val slot: IntakeSlot, val itemIds: Set<String>)
 
+/** One missed intake of the summary notification: the item and its planned time. */
+data class IntakeMissedKey(val itemId: String, val time: LocalTime)
+
+/** A missed-intake summary on screen: its day and the intakes it lists. */
+data class IntakeMissedShown(val day: LocalDate, val keys: List<IntakeMissedKey>)
+
+/** One line of the missed-intake summary notification. */
+data class IntakeMissedLine(
+    val itemId: String,
+    val name: String,
+    val time: LocalTime,
+    val showName: Boolean,
+)
+
+/** Everything the notification builder needs for the missed intakes of today. */
+data class IntakeMissedNotification(
+    val day: LocalDate,
+    val lines: List<IntakeMissedLine>,
+) {
+    val showNames: Boolean get() = lines.isNotEmpty() && lines.all { line -> line.showName }
+}
+
 /** Slots to cancel and slots whose notification is shown again without marked lines. */
 data class IntakeRefresh(
     val cancel: List<IntakeSlot>,
@@ -198,6 +220,69 @@ object IntakeNotificationPlanner {
             }
         }
         return IntakeRefresh(cancel = cancel, update = update)
+    }
+
+    /**
+     * The missed-intake summary of today, or null when there is nothing to list. It holds
+     * the intakes of today that became due after [checkedAt] but are older than the three
+     * hour window, plus the intakes of [previous] when it belongs to the same day. Only
+     * unmarked lines of items with reminders on count, intakes whose slot notification is
+     * in [shown] are left out, and nothing is listed without [checkedAt] or with the
+     * feature off. A new missed intake counts only when its item did not change since
+     * [known]; null (a new process) lets all count. When [wasOn] is false, the reminders
+     * were off at the last check, so no new missed intakes are listed. Lines are ordered
+     * by time and then by the order of [items].
+     */
+    fun missed(
+        items: List<IntakeItem>,
+        records: List<IntakeRecord>,
+        settings: IntakeReminderSettings,
+        checkedAt: Instant?,
+        now: Instant,
+        zone: TimeZone,
+        known: List<IntakeItem>? = null,
+        wasOn: Boolean = true,
+        shown: List<IntakeShownSlot> = emptyList(),
+        previous: IntakeMissedShown? = null,
+    ): IntakeMissedNotification? {
+        if (!settings.on || checkedAt == null) return null
+        val today = now.toLocalDateTime(zone).date
+        val cutoff = now - maxWindow
+        val todayLines = intakeDay(items, records, today, today).filter { line ->
+            line.item.reminder.on && isUnmarked(line)
+        }
+        val keys = mutableSetOf<IntakeMissedKey>()
+        if (previous != null && previous.day == today) {
+            keys += previous.keys
+        }
+        if (wasOn && cutoff > checkedAt) {
+            for (line in todayLines) {
+                if (known != null && !unchanged(known, line.item)) continue
+                val first = line.item.firstReminderMoment(IntakeSlot(today, line.time), zone)
+                if (first > checkedAt && first <= cutoff) {
+                    keys += IntakeMissedKey(itemId = line.item.id, time = line.time)
+                }
+            }
+        }
+        val lines = todayLines
+            .filter { line ->
+                val key = IntakeMissedKey(itemId = line.item.id, time = line.time)
+                key in keys && shown.none { entry ->
+                    entry.slot.day == today &&
+                        entry.slot.time == line.time &&
+                        line.item.id in entry.itemIds
+                }
+            }
+            .map { line ->
+                IntakeMissedLine(
+                    itemId = line.item.id,
+                    name = line.item.name,
+                    time = line.time,
+                    showName = line.item.reminder.showName,
+                )
+            }
+        if (lines.isEmpty()) return null
+        return IntakeMissedNotification(day = today, lines = lines)
     }
 
     /**

@@ -529,6 +529,7 @@ class AppState internal constructor(
             NotificationAsk.PROGRAM -> screen == AppScreen.Schedule
             NotificationAsk.DURING_WORKOUT ->
                 screen == AppScreen.NewProgram || screen == AppScreen.EditProgram
+            NotificationAsk.RESTORE -> screen == AppScreen.Home
         }
         if (!allowed) return
         notificationsReason = reason

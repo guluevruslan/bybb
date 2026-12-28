@@ -386,7 +386,12 @@ class MainActivity : ComponentActivity() {
         if (workout != null && workout.signals(Clock.System.now()).isNotEmpty()) {
             val intent = Intent(this, SignalService::class.java)
             if (duringWorkoutOn) {
-                ContextCompat.startForegroundService(this, intent)
+                try {
+                    ContextCompat.startForegroundService(this, intent)
+                } catch (_: IllegalStateException) {
+                    // The system does not count the app as visible yet; the next
+                    // change of the workout or the next onStart starts it again.
+                }
             } else {
                 intent.putExtra(SignalService.EXTRA_QUIET, true)
                 try {

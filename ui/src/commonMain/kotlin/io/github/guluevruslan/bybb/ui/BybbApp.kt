@@ -854,7 +854,8 @@ fun BybbApp(
         val backupShowMessage by rememberUpdatedState(showMessage)
         val backupWorkoutRunning by rememberUpdatedState(currentWorkout != null)
         val backupToday by rememberUpdatedState(today)
-        val backupFlow = remember(state, backupActions, backupMessages) {
+        val backupNotificationsEnabled by rememberUpdatedState(notificationsEnabled)
+        val backupFlow = remember(state, backupActions, backupMessages, notifications) {
             BackupFlow(
                 state = state,
                 actions = backupActions,
@@ -862,6 +863,8 @@ fun BybbApp(
                 showMessage = { text -> backupShowMessage(text) },
                 today = { backupToday },
                 workoutRunning = { backupWorkoutRunning },
+                notifications = notifications,
+                notificationsAllowed = { backupNotificationsEnabled },
             )
         }
         LaunchedEffect(backupActions) {
@@ -1104,6 +1107,7 @@ fun BybbApp(
                                 .withKind(NotificationKind.DURING_WORKOUT, true)
                             NotificationAsk.DURING_WORKOUT ->
                                 before.withKind(NotificationKind.DURING_WORKOUT, true)
+                            NotificationAsk.RESTORE -> before
                         }
                         if (next != before) {
                             notificationShownState.value = next

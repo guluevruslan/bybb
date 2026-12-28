@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -63,6 +64,16 @@ object ReminderNotifications {
         NotificationManagerCompat.from(context).cancel(programId, REMINDER_ID)
     }
 
+    /** Workout reminders on screen with their planned day. */
+    fun activeShown(context: Context): List<ShownWorkoutReminder> =
+        NotificationManagerCompat.from(context).activeNotifications.mapNotNull { active ->
+            if (active.id != REMINDER_ID || active.tag == null) return@mapNotNull null
+            val day = active.notification.extras
+                ?.getString(EXTRA_DAY)
+                ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+            ShownWorkoutReminder(programId = active.tag, day = day)
+        }
+
     /** The URI that keeps the PendingIntents of different programs apart. */
     fun reminderUri(programId: String): Uri =
         Uri.Builder()
@@ -84,6 +95,7 @@ object ReminderNotifications {
             .setContentIntent(openApp(context))
             .setContentTitle(titleText(context, title, reminder.time))
             .setContentText(text(context, reminder.program))
+        builder.addExtras(Bundle().apply { putString(EXTRA_DAY, reminder.day.toString()) })
         if (reminder.program.items.isNotEmpty() && !tomorrow) {
             builder.addAction(
                 R.drawable.ic_signal,

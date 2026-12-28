@@ -27,6 +27,9 @@ enum class ReminderTitle {
 /** Stored snoozes split by whether their time has come. */
 data class SnoozeSplit(val waiting: List<WorkoutSnooze>, val due: List<WorkoutSnooze>)
 
+/** A workout reminder on screen: the program id is its notification tag, [day] its planned day. */
+data class ShownWorkoutReminder(val programId: String, val day: LocalDate?)
+
 /**
  * Decides which reminders are due at a check and how a reminder is titled.
  * Pure Kotlin, so it is covered by JVM unit tests.
@@ -80,8 +83,9 @@ object ReminderPlanner {
 
     /**
      * Splits stored [snoozes] at [now]: [SnoozeSplit.waiting] come later, [SnoozeSplit.due]
-     * have come within the last three hours. Snoozes of programs that are gone, programs
-     * done on their day and snoozes older than three hours are in neither list.
+     * have come within the last three hours. Snoozes of programs that are gone, have no
+     * schedule, are done on their day, have their day skipped and snoozes older than three
+     * hours are in neither list.
      */
     fun splitSnoozes(
         snoozes: List<WorkoutSnooze>,
@@ -93,6 +97,8 @@ object ReminderPlanner {
         val due = mutableListOf<WorkoutSnooze>()
         for (snooze in snoozes) {
             val program = byId[snooze.programId] ?: continue
+            if (program.schedule == null) continue
+            if (snooze.day in program.skippedDays) continue
             if (program.isDoneOn(snooze.day)) continue
             if (snooze.until > now) {
                 waiting += snooze
@@ -105,7 +111,8 @@ object ReminderPlanner {
 
     /**
      * The reminder shown when a snooze fires, or null when it is no longer wanted:
-     * the program is gone, it was done on its planned [day] or a workout is running.
+     * the program is gone, has no schedule, was done on its planned [day], the day was
+     * skipped or a workout is running.
      */
     fun snoozed(
         programs: List<Program>,
@@ -116,12 +123,39 @@ object ReminderPlanner {
     ): WorkoutReminder? {
         if (workoutRunning) return null
         val program = programs.firstOrNull { it.id == programId } ?: return null
+        val schedule = program.schedule ?: return null
+        if (day in program.skippedDays) return null
         if (program.isDoneOn(day)) return null
         return WorkoutReminder(
             program = program,
             at = now,
             day = day,
-            time = program.schedule?.let { schedule -> schedule.timeOn(day) },
+            time = schedule.timeOn(day),
         )
+    }
+
+    /**
+     * The program ids of [shown] reminders to take back: all of them when workout reminders
+     * are off, otherwise those whose program is gone, has no schedule, was done on that day
+     * or has that day skipped.
+     */
+    fun staleShownReminders(
+        shown: List<ShownWorkoutReminder>,
+        programs: List<Program>,
+        enabled: Boolean,
+    ): List<String> {
+        if (!enabled) return shown.map { entry -> entry.programId }
+        val byId = programs.associateBy { it.id }
+        return shown.filter { entry ->
+            val program = byId[entry.programId]
+            when {
+                program == null -> true
+                program.schedule == null -> true
+                entry.day == null -> false
+                program.isDoneOn(entry.day) -> true
+                entry.day in program.skippedDays -> true
+                else -> false
+            }
+        }.map { entry -> entry.programId }
     }
 }

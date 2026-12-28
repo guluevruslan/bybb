@@ -1060,7 +1060,12 @@ class IntakeAppTest {
             h.openFromMenu()
             h.clickDescription("Мой список")
             h.waitUntil { h.state.intake.page == IntakePage.LIST }
-            h.waitUntil { h.scene.hasText("1-23 декабря, принято 1 из 23") }
+            h.waitUntil {
+                h.scene.nodes().any { node ->
+                    node.text().startsWith("Железо") &&
+                        "1-23 декабря, принято 1 из 23" in node.text()
+                }
+            }
         } finally {
             h.close()
         }

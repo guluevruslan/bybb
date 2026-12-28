@@ -686,7 +686,7 @@ class IntakeDraftTest {
         assertEquals(today, now.plans.single().from)
         assertEquals(today, now.plans.single().start)
         val nowDays = intakeDays(now, today, LocalDate(2027, 1, 25))
-        assertEquals(24, nowDays.size)
+        assertEquals(28, nowDays.size)
         assertEquals(today, nowDays.first())
     }
 

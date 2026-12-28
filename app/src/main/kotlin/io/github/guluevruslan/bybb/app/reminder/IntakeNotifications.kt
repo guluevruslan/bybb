@@ -28,6 +28,9 @@ import kotlinx.datetime.LocalTime
 object IntakeNotifications {
     const val SLOT_ID = 4
     const val COURSE_ID = 5
+    const val MISSED_ID = 6
+
+    const val MISSED_TAG = "intake:missed"
 
     const val ACTION_CHECK = "io.github.guluevruslan.bybb.action.CHECK_INTAKE_REMINDERS"
     const val ACTION_TAKEN = "io.github.guluevruslan.bybb.action.INTAKE_TAKEN"
@@ -39,6 +42,7 @@ object IntakeNotifications {
     const val EXTRA_SLOT_TIME = "intake_slot_time"
     const val EXTRA_INTAKE_DAY = "intake_day"
     const val EXTRA_ITEM_IDS = "intake_item_ids"
+    const val EXTRA_MISSED_LINES = "intake_missed_lines"
 
     private const val TAG_PREFIX = "intake:"
     private const val REQUEST_OPEN_INTAKES = 40
@@ -69,6 +73,21 @@ object IntakeNotifications {
         NotificationManagerCompat.from(context).activeNotifications.mapNotNull { active ->
             if (active.id != COURSE_ID || active.tag == null) null else active.tag
         }
+
+    /** The missed-intake summary on screen, or null when it is not shown. */
+    fun activeMissed(context: Context): IntakeMissedShown? {
+        val active = NotificationManagerCompat.from(context).activeNotifications
+            .firstOrNull { it.id == MISSED_ID && it.tag == MISSED_TAG }
+            ?: return null
+        val extras = active.notification.extras ?: return null
+        val day = extras.getString(EXTRA_INTAKE_DAY)
+            ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+            ?: return null
+        val keys = extras.getStringArray(EXTRA_MISSED_LINES)
+            ?.mapNotNull { text -> parseMissedKey(text) }
+            .orEmpty()
+        return IntakeMissedShown(day = day, keys = keys)
+    }
 
     fun showSlot(context: Context, slot: IntakeSlotNotification, silent: Boolean) {
         val localized = AppLanguage.localized(context)
@@ -105,6 +124,15 @@ object IntakeNotifications {
 
     fun cancelCourse(context: Context, itemId: String) {
         NotificationManagerCompat.from(context).cancel(itemId, COURSE_ID)
+    }
+
+    fun showMissed(context: Context, notification: IntakeMissedNotification) {
+        val localized = AppLanguage.localized(context)
+        show(localized, MISSED_TAG, MISSED_ID, buildMissed(localized, notification))
+    }
+
+    fun cancelMissed(context: Context) {
+        NotificationManagerCompat.from(context).cancel(MISSED_TAG, MISSED_ID)
     }
 
     private fun buildSlot(
@@ -170,6 +198,52 @@ object IntakeNotifications {
             action(context, ACTION_SKIP, slot.slot, REQUEST_SKIP, itemIds),
         )
         return builder.build()
+    }
+
+    private fun buildMissed(
+        context: Context,
+        notification: IntakeMissedNotification,
+    ): Notification {
+        val items = notification.lines.map { line -> "${line.name} ${formatTime24(line.time)}" }
+        val builder = NotificationCompat.Builder(context, SignalNotifications.CHANNEL_INTAKE_REMINDER)
+            .setSmallIcon(R.drawable.ic_signal)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openIntakes(context, notification.day))
+            .setContentTitle(context.getString(R.string.notification_intake_missed_title))
+            .setContentText(items.joinToString("; "))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(items.joinToString("\n")))
+        builder.addExtras(
+            Bundle().apply {
+                putString(EXTRA_INTAKE_DAY, notification.day.toString())
+                putStringArray(
+                    EXTRA_MISSED_LINES,
+                    notification.lines
+                        .map { line -> missedKeyText(IntakeMissedKey(line.itemId, line.time)) }
+                        .toTypedArray(),
+                )
+            },
+        )
+        if (notification.showNames) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            builder.setPublicVersion(publicSlot(context, notification.day))
+        }
+        return builder.build()
+    }
+
+    private fun missedKeyText(key: IntakeMissedKey): String =
+        "${key.itemId}|${formatTime24(key.time)}"
+
+    private fun parseMissedKey(text: String): IntakeMissedKey? {
+        val separator = text.lastIndexOf('|')
+        if (separator <= 0 || separator == text.lastIndex) return null
+        val itemId = text.substring(0, separator)
+        val time = runCatching { LocalTime.parse(text.substring(separator + 1)) }.getOrNull()
+            ?: return null
+        return IntakeMissedKey(itemId = itemId, time = time)
     }
 
     private fun lineText(context: Context, line: IntakeLineText): String {

@@ -1,9 +1,14 @@
 package io.github.guluevruslan.bybb.ui.backup
 
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
 import io.github.guluevruslan.bybb.ui.AppState
+import io.github.guluevruslan.bybb.ui.NotificationAsk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 
 /** Texts shown as messages of the backup flow. */
@@ -27,6 +32,8 @@ class BackupFlow(
     private val showMessage: (String) -> Unit,
     private val today: () -> LocalDate,
     private val workoutRunning: () -> Boolean,
+    private val notifications: Flow<NotificationSettings> = flowOf(NotificationSettings()),
+    private val notificationsAllowed: () -> Boolean = { false },
 ) {
     private val backup get() = state.backup
 
@@ -294,7 +301,7 @@ class BackupFlow(
      * Finishes a restore that ended while no screen was waiting for its result,
      * for example after the activity was recreated.
      */
-    fun resumeRestore(restored: Boolean) {
+    suspend fun resumeRestore(restored: Boolean) {
         if (restored) {
             finishRestore()
             return
@@ -310,7 +317,7 @@ class BackupFlow(
         showMessage(messages.damaged)
     }
 
-    private fun finishRestore() {
+    private suspend fun finishRestore() {
         backup.preview = null
         backup.currentCounts = null
         backup.pendingBytes = null
@@ -320,6 +327,17 @@ class BackupFlow(
         backup.busy = BackupBusy.NONE
         state.resetAfterRestore()
         showMessage(messages.restored)
+        val restored = try {
+            notifications.first()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        val remindersOn = restored.takeOnEffective || restored.workoutRemindersOn
+        if (remindersOn && !notificationsAllowed()) {
+            state.showNotifications(NotificationAsk.RESTORE)
+        }
     }
 }
 

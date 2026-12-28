@@ -22,6 +22,7 @@ import io.github.guluevruslan.bybb.core.intake.nextIntakeReminderAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -53,6 +54,7 @@ class IntakeNotificationPlannerTest {
         unit: DoseUnit = DoseUnit.CAPSULE,
         plans: List<IntakePlan> = listOf(plan()),
         pauses: List<IntakePause> = emptyList(),
+        finishedOn: LocalDate? = null,
         reminder: IntakeReminder = IntakeReminder(on = true),
     ) = IntakeItem(
         id = id,
@@ -60,6 +62,7 @@ class IntakeNotificationPlannerTest {
         unit = unit,
         plans = plans,
         pauses = pauses,
+        finishedOn = finishedOn,
         reminder = reminder,
     )
 
@@ -968,6 +971,311 @@ class IntakeNotificationPlannerTest {
         assertEquals(IntakeCourseTitle.LAST_DAY, todayNotice.kind)
         assertEquals(lastDay, todayNotice.day)
         assertFalse(todayNotice.tomorrow)
+    }
+
+    @Test
+    fun missedListsTodayIntakesOlderThanThreeHoursAfterLastCheck() {
+        val morning = item(
+            id = "a",
+            name = "Омега-3",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 2000)))),
+        )
+        val noon = item(
+            id = "b",
+            name = "Магний",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(12, 0), 500)))),
+            reminder = IntakeReminder(on = true, showName = true),
+        )
+        val items = listOf(noon, morning)
+
+        val missed = IntakeNotificationPlanner.missed(
+            items = items,
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-10T06:00:00Z"),
+            now = instant("2026-01-10T16:00:00Z"),
+            zone = utc,
+        )
+        assertNotNull(missed)
+        assertEquals(day, missed.day)
+        // Ordered by time of day, not by the order of the items.
+        assertEquals(
+            listOf("a" to LocalTime(8, 0), "b" to LocalTime(12, 0)),
+            missed.lines.map { line -> line.itemId to line.time },
+        )
+        assertEquals(listOf("Омега-3", "Магний"), missed.lines.map { line -> line.name })
+        assertFalse(missed.showNames)
+
+        // All listed items show their names on the lock screen.
+        val named = IntakeNotificationPlanner.missed(
+            items = listOf(item(reminder = IntakeReminder(on = true, showName = true))),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-10T06:00:00Z"),
+            now = instant("2026-01-10T16:00:00Z"),
+            zone = utc,
+        )
+        assertNotNull(named)
+        assertTrue(named.showNames)
+    }
+
+    @Test
+    fun missedNeedsCheckTimeAndOnlyTakesTodayAndOlderThanThreeHours() {
+        val twoTimes = item(
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 2000),
+                        IntakeTime(LocalTime(13, 30), 2000),
+                    ),
+                ),
+            ),
+        )
+        // Without a stored check time the first start shows nothing.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = listOf(twoTimes),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                checkedAt = null,
+                now = instant("2026-01-10T16:00:00Z"),
+                zone = utc,
+            ),
+        )
+        // At 16:00 the 13:30 intake is not older than three hours yet.
+        val early = IntakeNotificationPlanner.missed(
+            items = listOf(twoTimes),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-10T06:00:00Z"),
+            now = instant("2026-01-10T16:00:00Z"),
+            zone = utc,
+        )
+        assertNotNull(early)
+        assertEquals(listOf(LocalTime(8, 0)), early.lines.map { line -> line.time })
+        // A minute after the cutoff both are listed.
+        val later = IntakeNotificationPlanner.missed(
+            items = listOf(twoTimes),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-10T06:00:00Z"),
+            now = instant("2026-01-10T16:31:00Z"),
+            zone = utc,
+        )
+        assertNotNull(later)
+        assertEquals(
+            listOf(LocalTime(8, 0), LocalTime(13, 30)),
+            later.lines.map { line -> line.time },
+        )
+
+        // Nothing for yesterday.
+        val yesterdayOnly = item(
+            plans = listOf(
+                plan(
+                    from = day.minusDays(1),
+                    start = day.minusDays(1),
+                    end = CourseEnd.Until(day.minusDays(1)),
+                ),
+            ),
+        )
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = listOf(yesterdayOnly),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                checkedAt = instant("2026-01-09T06:00:00Z"),
+                now = instant("2026-01-10T16:00:00Z"),
+                zone = utc,
+            ),
+        )
+        // Switched off: nothing.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = listOf(twoTimes),
+                records = emptyList(),
+                settings = IntakeReminderSettings(on = false),
+                checkedAt = instant("2026-01-10T06:00:00Z"),
+                now = instant("2026-01-10T16:00:00Z"),
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun missedIgnoresNewOrChangedItemsAndSwitchingRemindersOn() {
+        val base = item(
+            id = "a",
+            name = "Омега-3",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 2000)))),
+        )
+        val added = item(
+            id = "b",
+            name = "Магний",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(9, 0), 500)))),
+        )
+        val changedTime = item(
+            id = "a",
+            name = "Омега-3",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(9, 0), 2000)))),
+        )
+        val settings = IntakeReminderSettings()
+        val checkedAt = instant("2026-01-10T06:00:00Z")
+        val now = instant("2026-01-10T16:00:00Z")
+
+        // An item added in the afternoon is not listed; an unchanged one still is.
+        val withAdded = IntakeNotificationPlanner.missed(
+            items = listOf(base, added),
+            records = emptyList(),
+            settings = settings,
+            checkedAt = checkedAt,
+            now = now,
+            zone = utc,
+            known = listOf(base),
+        )
+        assertNotNull(withAdded)
+        assertEquals(listOf("a"), withAdded.lines.map { line -> line.itemId })
+
+        // A changed time of the item is not listed.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = listOf(changedTime),
+                records = emptyList(),
+                settings = settings,
+                checkedAt = checkedAt,
+                now = now,
+                zone = utc,
+                known = listOf(base),
+            ),
+        )
+
+        // Reminders switched on again after being off: nothing new is listed.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = listOf(base),
+                records = emptyList(),
+                settings = settings,
+                checkedAt = checkedAt,
+                now = now,
+                zone = utc,
+                known = listOf(base),
+                wasOn = false,
+            ),
+        )
+
+        // A new process (known == null) lists an unchanged item again.
+        val newProcess = IntakeNotificationPlanner.missed(
+            items = listOf(base),
+            records = emptyList(),
+            settings = settings,
+            checkedAt = checkedAt,
+            now = now,
+            zone = utc,
+            known = null,
+        )
+        assertNotNull(newProcess)
+        assertEquals(listOf("a"), newProcess.lines.map { line -> line.itemId })
+    }
+
+    @Test
+    fun missedSkipsMarkedSwitchedOffFinishedShownAndKeepsPrevious() {
+        val a = item(
+            id = "a",
+            name = "Омега-3",
+            reminder = IntakeReminder(on = true),
+        )
+        val b = item(
+            id = "b",
+            name = "Магний",
+            reminder = IntakeReminder(on = true),
+        )
+        val off = item(
+            id = "off",
+            name = "Скрытый",
+            reminder = IntakeReminder(on = false),
+        )
+        val finished = item(
+            id = "finished",
+            name = "Закончен",
+            finishedOn = day,
+            reminder = IntakeReminder(on = true),
+        )
+        val items = listOf(a, b, off, finished)
+        val checkedAt = instant("2026-01-10T06:00:00Z")
+        val now = instant("2026-01-10T16:00:00Z")
+        val base = IntakeNotificationPlanner.missed(
+            items = items,
+            records = listOf(taken("b")),
+            settings = IntakeReminderSettings(),
+            checkedAt = checkedAt,
+            now = now,
+            zone = utc,
+        )
+        assertNotNull(base)
+        assertEquals(listOf("a"), base.lines.map { line -> line.itemId })
+
+        // The slot notification is already on screen: nothing is doubled.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = items,
+                records = listOf(taken("b")),
+                settings = IntakeReminderSettings(),
+                checkedAt = checkedAt,
+                now = now,
+                zone = utc,
+                shown = listOf(IntakeShownSlot(slot, setOf("a"))),
+            ),
+        )
+
+        // Shown by the previous check: kept while the intake is still unmarked.
+        val previous = IntakeMissedShown(day, listOf(IntakeMissedKey("a", LocalTime(8, 0))))
+        val kept = IntakeNotificationPlanner.missed(
+            items = items,
+            records = listOf(taken("b")),
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-10T15:00:00Z"),
+            now = now,
+            zone = utc,
+            previous = previous,
+        )
+        assertNotNull(kept)
+        assertEquals(listOf("a"), kept.lines.map { line -> line.itemId })
+
+        // Marked later: the summary disappears.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = items,
+                records = listOf(taken("a"), taken("b")),
+                settings = IntakeReminderSettings(),
+                checkedAt = instant("2026-01-10T15:00:00Z"),
+                now = now,
+                zone = utc,
+                previous = previous,
+            ),
+        )
+        // A summary of yesterday is dropped.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = items,
+                records = listOf(taken("b")),
+                settings = IntakeReminderSettings(),
+                checkedAt = instant("2026-01-10T15:00:00Z"),
+                now = now,
+                zone = utc,
+                previous = IntakeMissedShown(day.minusDays(1), previous.keys),
+            ),
+        )
+        // A deleted or finished item disappears from a kept summary.
+        assertNull(
+            IntakeNotificationPlanner.missed(
+                items = emptyList(),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                checkedAt = instant("2026-01-10T15:00:00Z"),
+                now = now,
+                zone = utc,
+                previous = previous,
+            ),
+        )
     }
 
     @Test

@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body
+import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body_restore
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body_schedule
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body_take
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_enable
@@ -40,6 +41,7 @@ fun AskNotificationsSheet(
         NotificationAsk.INTAKE -> Res.string.notifications_body_take
         NotificationAsk.PROGRAM -> Res.string.notifications_body_schedule
         NotificationAsk.WORKOUT, NotificationAsk.DURING_WORKOUT -> Res.string.notifications_body
+        NotificationAsk.RESTORE -> Res.string.notifications_body_restore
     }
     BottomSheet(
         onClose = onLater,

@@ -166,6 +166,7 @@ mailbox made by the user, never a personal one.
   reminder. It uses exact alarms, which the person allows in the phone settings. Without the permission reminders keep coming as
   ordinary ones and the switch says what is missing. Workout reminders stay ordinary.
 - A break is silent; a notification comes on the first day after it and on the last day of a course.
+- When the phone was off for more than 3 hours, one "Not marked today" / "Сегодня не отмечено" notification lists the intakes of today that became due while it was off and are still unmarked, opens the day of intakes and disappears when they are marked or the item is finished or deleted.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
 workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("1 of 2 on"), inside a switch for each kind.

@@ -31,6 +31,7 @@ class ReminderPlannerTest {
         id: String,
         schedule: Schedule? = null,
         lastWorkout: LocalDate? = null,
+        skippedDays: Set<LocalDate> = emptySet(),
     ) = Program(
         id = id,
         name = id,
@@ -38,6 +39,7 @@ class ReminderPlannerTest {
         schedule = schedule,
         items = emptyList(),
         lastWorkout = lastWorkout,
+        skippedDays = skippedDays,
     )
 
     private fun daily(time: LocalTime, reminder: Reminder = Reminder.Before(0)) =
@@ -291,6 +293,100 @@ class ReminderPlannerTest {
                 day = day,
                 now = now,
                 workoutRunning = true,
+            ),
+        )
+    }
+
+    @Test
+    fun splitSnoozesDropsSkippedDaysAndProgramsWithoutSchedule() {
+        val day = date(2026, 1, 2)
+        val schedule = daily(LocalTime(20, 0))
+        val now = instant("2026-01-02T20:00:00Z")
+        val programs = listOf(
+            program("ok", schedule),
+            program("skipped", schedule, skippedDays = setOf(day)),
+            program("noSchedule", schedule = null),
+        )
+        val snoozes = listOf(
+            WorkoutSnooze("ok", day, now + 30.minutes),
+            WorkoutSnooze("skipped", day, now + 30.minutes),
+            WorkoutSnooze("noSchedule", day, now - 1.minutes),
+        )
+        val split = ReminderPlanner.splitSnoozes(snoozes, programs, now)
+        assertEquals(listOf("ok"), split.waiting.map { it.programId })
+        assertTrue(split.due.isEmpty())
+    }
+
+    @Test
+    fun snoozedIsDroppedForSkippedDayAndNoSchedule() {
+        val day = date(2026, 1, 2)
+        val schedule = daily(LocalTime(20, 0))
+        val programs = listOf(
+            program("ok", schedule),
+            program("skipped", schedule, skippedDays = setOf(day)),
+            program("noSchedule", schedule = null),
+        )
+        val now = instant("2026-01-02T20:15:00Z")
+        val wanted = ReminderPlanner.snoozed(
+            programs = programs,
+            programId = "ok",
+            day = day,
+            now = now,
+            workoutRunning = false,
+        )
+        assertNotNull(wanted)
+        assertNull(
+            ReminderPlanner.snoozed(
+                programs = programs,
+                programId = "skipped",
+                day = day,
+                now = now,
+                workoutRunning = false,
+            ),
+        )
+        assertNull(
+            ReminderPlanner.snoozed(
+                programs = programs,
+                programId = "noSchedule",
+                day = day,
+                now = now,
+                workoutRunning = false,
+            ),
+        )
+    }
+
+    @Test
+    fun staleShownRemindersTakeBackGoneDoneSkippedAndSwitchedOff() {
+        val day = date(2026, 1, 2)
+        val schedule = daily(LocalTime(20, 0))
+        val programs = listOf(
+            program("ok", schedule),
+            program("done", schedule, lastWorkout = day),
+            program("skipped", schedule, skippedDays = setOf(day)),
+            program("noSchedule", schedule = null),
+        )
+        val shown = listOf(
+            ShownWorkoutReminder("ok", day),
+            ShownWorkoutReminder("gone", day),
+            ShownWorkoutReminder("done", day),
+            ShownWorkoutReminder("skipped", day),
+            ShownWorkoutReminder("noSchedule", day),
+        )
+        assertEquals(
+            listOf("gone", "done", "skipped", "noSchedule"),
+            ReminderPlanner.staleShownReminders(shown, programs, enabled = true),
+        )
+        assertEquals(
+            listOf("ok", "gone", "done", "skipped", "noSchedule"),
+            ReminderPlanner.staleShownReminders(shown, programs, enabled = false),
+        )
+        // Without a known day an existing program with a schedule keeps its reminder.
+        assertEquals(
+            emptyList<String>(),
+            ReminderPlanner.staleShownReminders(
+                listOf(ShownWorkoutReminder("ok", null)),
+                programs,
+                enabled = true,
             ),
         )
     }
