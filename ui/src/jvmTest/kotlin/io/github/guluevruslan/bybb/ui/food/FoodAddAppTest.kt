@@ -1076,7 +1076,7 @@ class FoodAddAppTest {
                         node.config.valueOrNull(SemanticsProperties.Text)?.any { annotated ->
                             annotated.text == "Кетчуп Heinz" &&
                                 annotated.spanStyles.any { span ->
-                                    annotated.text.substring(span.start, span.end) == " Heinz" &&
+                                    annotated.text.substring(span.start, span.end) == "Heinz" &&
                                         span.item.color == LightBybbColors.secondaryText &&
                                         span.item.fontWeight == FontWeight.W400
                                 }
