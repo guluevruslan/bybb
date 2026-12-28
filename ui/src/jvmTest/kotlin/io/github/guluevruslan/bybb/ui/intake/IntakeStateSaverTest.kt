@@ -460,7 +460,7 @@ class IntakeStateSaverTest {
             setOf(
                 "selectedDay", "sheet", "pages", "addQuery", "editor",
                 "editorTimeId", "editorTimeError", "editorMealId", "editorAsk",
-                "editorReminders", "repeatSheet", "courseSheet", "itemMonth",
+                "editorReminders", "editorStartCalendar", "repeatSheet", "courseSheet", "itemMonth",
                 "itemAsk", "rootDay", "itemFromCalendar", "calendar",
             ),
             union,
@@ -477,8 +477,12 @@ class IntakeStateSaverTest {
 
     @Test
     fun openStartCalendarSurvivesRotationAndOldStartValueIsSafe() {
-        val state = editorState()
+        val state = IntakeState(
+            pages = listOf(IntakePage.DAY, IntakePage.EDITOR),
+            editor = editedDraft(),
+        )
         state.openEditorStartCalendar()
+        assertTrue(state.editorStartCalendar)
         val restored = restore(assertNotNull(save(state)))
         assertTrue(restored.editorStartCalendar)
         assertTrue(restored.back())
@@ -502,6 +506,15 @@ class IntakeStateSaverTest {
         val restoredCalendar = restore(broken)
         assertNotNull(restoredCalendar.courseSheet)
         assertNull(restoredCalendar.courseSheet?.calendar)
+    }
+
+    @Test
+    fun emptyWeekdaysSurviveRotation() {
+        val state = editorState(
+            repeatSheet = RepeatSheetDraft(kind = RepeatKind.WEEKDAYS, weekdays = emptySet()),
+        )
+        val restored = restore(assertNotNull(save(state)))
+        assertEquals(emptySet(), restored.repeatSheet?.weekdays)
     }
 
     @Test

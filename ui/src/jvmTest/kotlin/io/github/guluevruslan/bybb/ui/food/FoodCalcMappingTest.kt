@@ -410,7 +410,7 @@ class FoodCalcMappingTest {
         assertNull(empty.problem)
         val emptyField = assertNotNull(empty.bodyFat)
         assertEquals("Процент жира", emptyField.label)
-        assertEquals("не знаю", emptyField.placeholder)
+        assertEquals("–", emptyField.placeholder)
         assertEquals("%", emptyField.suffix)
         assertEquals("", emptyField.value)
         assertFalse(empty.formulaRows.first { it.formula == Formula.KATCH }.enabled)

@@ -854,7 +854,7 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
             h.settle()
 
-            // Repeat: the first opening offers Mon, Wed and Fri.
+            // Repeat: the first opening offers no weekday chosen.
             h.clickRowPrefix("Повторять")
             h.waitUntil { h.state.intake.repeatSheet != null }
             h.settle()
@@ -866,21 +866,15 @@ class IntakeAddAppTest {
             h.clickText("По дням недели")
             h.waitUntil { h.state.intake.repeatSheet?.kind == RepeatKind.WEEKDAYS }
             h.settle()
-            assertEquals(
-                setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
-                h.state.intake.repeatSheet?.weekdays,
-            )
-            h.clickText("Пн")
-            h.waitUntil { DayOfWeek.MONDAY !in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
-            h.settle()
+            assertEquals(emptySet(), h.state.intake.repeatSheet?.weekdays)
             h.clickText("Вт")
             h.waitUntil { DayOfWeek.TUESDAY in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
             h.settle()
+            h.clickText("Ср")
+            h.waitUntil { DayOfWeek.WEDNESDAY in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
+            h.settle()
             h.clickText("Чт")
             h.waitUntil { DayOfWeek.THURSDAY in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
-            h.settle()
-            h.clickText("Пт")
-            h.waitUntil { DayOfWeek.FRIDAY !in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
             h.settle()
             h.clickText("Готово")
             h.waitUntil { h.state.intake.repeatSheet == null }
@@ -941,6 +935,41 @@ class IntakeAddAppTest {
             )
             assertEquals(CourseEnd.Length(2, PeriodUnit.MONTH), plan.end)
             assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), plan.times)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun newRepeatSheetHasNoWeekdayChosenAndDoneIsDisabled(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            h.clickRowPrefix("Повторять")
+            h.waitUntil { h.state.intake.repeatSheet != null }
+            h.settle()
+            h.clickText("По дням недели")
+            h.waitUntil { h.state.intake.repeatSheet?.kind == RepeatKind.WEEKDAYS }
+            h.settle()
+            assertEquals(emptySet(), h.state.intake.repeatSheet?.weekdays)
+            val done = h.scene.nodes().single {
+                it.text() == "Готово" && it.role() == Role.Button
+            }
+            assertTrue(SemanticsProperties.Disabled in done.config)
+            h.clickText("Вт")
+            h.waitUntil { DayOfWeek.TUESDAY in h.state.intake.repeatSheet?.weekdays.orEmpty() }
+            h.settle()
+            val enabled = h.scene.nodes().single {
+                it.text() == "Готово" && it.role() == Role.Button
+            }
+            assertFalse(SemanticsProperties.Disabled in enabled.config)
         } finally {
             h.close()
         }
@@ -1010,8 +1039,8 @@ class IntakeAddAppTest {
             h.clickText("До даты")
             h.waitUntil { h.state.intake.courseSheet?.kind == CourseKind.UNTIL }
             h.settle()
-            assertTrue(h.scene.hasText("23 января 2027"))
-            h.clickText("23 января 2027")
+            assertTrue(h.scene.hasText("31 декабря"))
+            h.clickText("31 декабря")
             h.waitUntil { h.state.intake.courseSheet?.calendar == CourseCalendar.UNTIL }
             h.settle()
             h.clickDescription("10 января 2027")

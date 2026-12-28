@@ -651,7 +651,7 @@ fun calcView(
             calcStepField(
                 label = if (ru) "Процент жира" else "Body fat",
                 value = calc.bodyFatText,
-                placeholder = if (ru) "не знаю" else "not known",
+                placeholder = "–",
                 suffix = "%",
                 language = language,
             )
