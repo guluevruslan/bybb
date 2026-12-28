@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.data.backup
 
 import kotlin.random.Random
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.toKString
@@ -18,6 +19,7 @@ import platform.posix.rename
 import platform.posix.unlink
 
 /** [BackupFiles] on iOS using the POSIX file API. */
+@OptIn(ExperimentalForeignApi::class)
 class IosBackupFiles(private val folder: String) : BackupFiles {
     override fun newPath(): String =
         "$folder/backup-${Random.nextLong().toULong().toString(16)}.db"
