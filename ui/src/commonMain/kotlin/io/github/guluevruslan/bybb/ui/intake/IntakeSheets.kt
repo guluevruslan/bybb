@@ -26,7 +26,7 @@ enum class RepeatKind { EVERY_DAY, WEEKDAYS, EVERY_DAYS, BREAKS }
  */
 data class RepeatSheetDraft(
     val kind: RepeatKind,
-    val weekdays: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+    val weekdays: Set<DayOfWeek> = emptySet(),
     val everyDays: String = "2",
     val breakOn: String = "10",
     val breakOff: String = "5",
@@ -256,12 +256,6 @@ fun courseSheetWithUnit(draft: CourseSheetDraft, unit: PeriodUnit): CourseSheetD
         ?.toIntOrNull()
     val length = if (value != null && value > limit) limit.toString() else draft.length
     return draft.copy(unit = unit, length = length)
-}
-
-/** Moves the start of the sheet; an end date before it moves to the start. */
-fun courseSheetWithStart(draft: CourseSheetDraft, day: LocalDate): CourseSheetDraft {
-    val until = if (draft.until < day) day else draft.until
-    return draft.copy(start = day, until = until)
 }
 
 /** Moves the end of a course with its start; an "until" date before [start] becomes [start]. */

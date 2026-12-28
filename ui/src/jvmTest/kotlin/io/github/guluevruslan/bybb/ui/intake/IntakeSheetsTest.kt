@@ -36,10 +36,7 @@ class IntakeSheetsTest {
     fun repeatSheetDefaultsAndLimits() {
         val defaults = newRepeatSheetDraft(IntakeRepeat.EveryDay)
         assertEquals(RepeatKind.EVERY_DAY, defaults.kind)
-        assertEquals(
-            setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
-            defaults.weekdays,
-        )
+        assertEquals(emptySet(), defaults.weekdays)
         assertEquals("2", defaults.everyDays)
         assertEquals("10", defaults.breakOn)
         assertEquals("5", defaults.breakOff)
@@ -100,7 +97,7 @@ class IntakeSheetsTest {
 
         state.changeRepeatKind(RepeatKind.WEEKDAYS)
         assertEquals(
-            setOf(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+            setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY),
             state.repeatSheet?.weekdays,
         )
         state.changeRepeatKind(RepeatKind.EVERY_DAYS)
@@ -155,7 +152,7 @@ class IntakeSheetsTest {
         val every = newRepeatSheetDraft(IntakeRepeat.EveryDays(5))
         assertEquals(RepeatKind.EVERY_DAYS, every.kind)
         assertEquals("5", every.everyDays)
-        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), every.weekdays)
+        assertEquals(emptySet(), every.weekdays)
 
         val breaks = newRepeatSheetDraft(IntakeRepeat.Breaks(7, 2, PeriodUnit.MONTH))
         assertEquals(RepeatKind.BREAKS, breaks.kind)
@@ -363,11 +360,14 @@ class IntakeSheetsTest {
 
         // Moving the start after the end date moves the date to the start.
         val draft = newCourseSheetDraft(start, CourseEnd.Until(LocalDate(2027, 1, 10)))
-        val moved = courseSheetWithStart(draft, LocalDate(2027, 2, 1))
-        assertEquals(LocalDate(2027, 2, 1), moved.start)
-        assertEquals(LocalDate(2027, 2, 1), moved.until)
-        val earlier = courseSheetWithStart(draft, LocalDate(2027, 1, 1))
-        assertEquals(LocalDate(2027, 1, 10), earlier.until)
+        assertEquals(
+            CourseEnd.Until(LocalDate(2027, 2, 1)),
+            courseEndWithStart(CourseEnd.Until(LocalDate(2027, 1, 10)), LocalDate(2027, 2, 1)),
+        )
+        assertEquals(
+            CourseEnd.Until(LocalDate(2027, 1, 10)),
+            courseEndWithStart(CourseEnd.Until(LocalDate(2027, 1, 10)), LocalDate(2027, 1, 1)),
+        )
         assertEquals(draft, courseSheetWithUntil(draft, LocalDate(2026, 12, 25)))
         assertEquals(
             LocalDate(2027, 1, 20),
@@ -440,6 +440,8 @@ class IntakeSheetsTest {
         assertEquals(untilBefore, state.courseSheet?.until)
 
         state.changeCourseKind(CourseKind.LENGTH)
+        state.changeCourseLength("2")
+        state.selectCourseUnit(PeriodUnit.MONTH)
         state.finishCourseSheet()
         assertNull(state.courseSheet)
         assertEquals(LocalDate(2025, 12, 24), state.editor?.start)
@@ -478,7 +480,7 @@ class IntakeSheetsTest {
         val sheet = assertNotNull(restored.repeatSheet)
         assertEquals(RepeatKind.WEEKDAYS, sheet.kind)
         assertEquals(
-            setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY, DayOfWeek.SUNDAY),
+            setOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY),
             sheet.weekdays,
         )
         assertEquals("9", sheet.everyDays)
