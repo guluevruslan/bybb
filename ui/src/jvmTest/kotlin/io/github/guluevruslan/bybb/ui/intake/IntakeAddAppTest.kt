@@ -2,6 +2,8 @@ package io.github.guluevruslan.bybb.ui.intake
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -165,12 +167,12 @@ class IntakeAddAppTest {
             repeat(3) { clock.render(scene) }
         }
 
-        fun waitUntil(condition: () -> Boolean) {
+        fun waitUntil(message: String? = null, condition: () -> Boolean) {
             repeat(160) {
                 if (condition()) return
                 clock.render(scene)
             }
-            assertTrue(condition(), "Condition did not become true")
+            assertTrue(condition(), message ?: "Condition did not become true")
         }
 
         fun waitForContent() = waitUntil {
@@ -182,8 +184,18 @@ class IntakeAddAppTest {
         fun close() = scene.closeFrames()
 
         fun clickNode(node: SemanticsNode) {
-            val center = node.boundsInRoot.center
+            val center = unclippedBounds(node).center
             clock.click(scene, center.x, center.y)
+        }
+
+        fun unclippedBounds(node: SemanticsNode): Rect {
+            val position = node.positionInRoot
+            return Rect(
+                position.x,
+                position.y,
+                position.x + node.size.width,
+                position.y + node.size.height,
+            )
         }
 
         fun clickText(text: String, prefix: Boolean = false) {
@@ -216,6 +228,33 @@ class IntakeAddAppTest {
                 scene.nodes().firstOrNull { it.text() == text }
             }
 
+        private fun isInside(node: SemanticsNode, area: Rect): Boolean {
+            val bounds = unclippedBounds(node)
+            return bounds.width > 0f && bounds.height > 0f &&
+                bounds.top >= area.top && bounds.bottom <= area.bottom &&
+                bounds.left >= area.left && bounds.right <= area.right
+        }
+
+        private fun scrollValue(): Float? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config && it.isShown()
+            }?.config?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+
+        private fun settleScroll(find: () -> SemanticsNode?) {
+            var previous: Any? = null
+            repeat(120) {
+                clock.render(scene)
+                val node = find()
+                val current: Any = if (node != null) {
+                    unclippedBounds(node)
+                } else {
+                    scrollValue() ?: return
+                }
+                if (current == previous) return
+                previous = current
+            }
+        }
+
         private fun scrollToNode(label: String, find: () -> SemanticsNode?): SemanticsNode {
             var searchingUp = false
             repeat(120) {
@@ -228,33 +267,42 @@ class IntakeAddAppTest {
                 val scrollable = scene.nodes().firstOrNull {
                     SemanticsProperties.VerticalScrollAxisRange in it.config && it.isShown()
                 }
-                val top = header?.boundsInRoot?.bottom ?: scrollable?.boundsInRoot?.top ?: 0f
-                val bottom = save?.boundsInRoot?.top
-                    ?: scrollable?.boundsInRoot?.bottom
-                    ?: 844f
+                val viewport = scrollable?.let { unclippedBounds(it) }
+                val top = maxOf(viewport?.top ?: 0f, header?.let { unclippedBounds(it).bottom } ?: 0f)
+                val bottom = minOf(viewport?.bottom ?: 844f, save?.let { unclippedBounds(it).top } ?: 844f)
+                val area = Rect(
+                    viewport?.left ?: 0f,
+                    top,
+                    viewport?.right ?: 390f,
+                    bottom,
+                )
                 val node = find()
-                val bounds = node?.boundsInRoot
-                if (
-                    node != null &&
-                    bounds != null &&
-                    bounds.width > 0f &&
-                    bounds.height > 0f &&
-                    bounds.top >= top &&
-                    bounds.bottom <= bottom
-                ) {
-                    return node
+                if (scrollable == null) {
+                    if (node != null) {
+                        clock.settle(scene)
+                        return node
+                    }
+                    clock.render(scene)
+                    return@repeat
                 }
-                val axis = scrollable
-                    ?.config
-                    ?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)
+                if (node != null && isInside(node, area)) {
+                    clock.settle(scene)
+                    val settled = find()
+                    if (settled != null && isInside(settled, area)) {
+                        return settled
+                    }
+                    return@repeat
+                }
+                val bounds = node?.let { unclippedBounds(it) }
+                val axis = scrollable.config.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)
                 val value = axis?.value?.invoke() ?: 0f
                 val max = axis?.maxValue?.invoke() ?: 0f
                 if (searchingUp && value <= 0f && (bounds == null || bounds.height <= 0f)) {
                     error("Node '$label' was not found")
                 }
                 val direction = when {
-                    bounds != null && bounds.height > 0f && bounds.top < top -> -10f
-                    bounds != null && bounds.height > 0f && bounds.bottom > bottom -> 10f
+                    bounds != null && bounds.height > 0f && bounds.top < area.top -> -10f
+                    bounds != null && bounds.height > 0f && bounds.bottom > area.bottom -> 10f
                     searchingUp -> -10f
                     value >= max -> {
                         searchingUp = true
@@ -262,14 +310,14 @@ class IntakeAddAppTest {
                     }
                     else -> 10f
                 }
-                val x = scrollable?.boundsInRoot?.center?.x ?: 195f
-                val y = ((top + bottom) / 2f).coerceIn(top + 1f, maxOf(top + 1f, bottom - 1f))
+                val x = viewport?.center?.x ?: 195f
+                val y = area.center.y.coerceIn(area.top + 1f, maxOf(area.top + 1f, area.bottom - 1f))
                 scene.sendPointerEvent(
                     PointerEventType.Scroll,
-                    androidx.compose.ui.geometry.Offset(x, y),
-                    scrollDelta = androidx.compose.ui.geometry.Offset(0f, direction),
+                    Offset(x, y),
+                    scrollDelta = Offset(0f, direction),
                 )
-                clock.render(scene)
+                settleScroll(find)
             }
             error("Node '$label' was not scrolled into view")
         }
@@ -751,7 +799,7 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
             h.settle()
             h.clickText("Ещё приём")
-            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.waitUntil("After tapping 'Ещё приём'") { h.state.intake.editor?.times?.size == 2 }
             h.settle()
             assertEquals(
                 listOf(LocalTime(8, 0), LocalTime(14, 0)),
@@ -783,15 +831,15 @@ class IntakeAddAppTest {
 
             // The TimeSheet has no removal; the trash of the row removes one of two times.
             h.clickText("15:00")
-            h.waitUntil { h.state.intake.editorTimeId != null }
+            h.waitUntil("After tapping '15:00'") { h.state.intake.editorTimeId != null }
             h.settle()
             assertFalse(h.scene.hasText("Удалить приём"))
             assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
             h.clickText("Готово")
-            h.waitUntil { h.state.intake.editorTimeId == null }
+            h.waitUntil("After tapping 'Готово'") { h.state.intake.editorTimeId == null }
             h.settle()
             h.clickDescription("Удалить приём в 15:00")
-            h.waitUntil { h.state.intake.editor?.times?.size == 1 }
+            h.waitUntil("After tapping 'Удалить приём в 15:00'") { h.state.intake.editor?.times?.size == 1 }
             h.settle()
             assertNull(h.state.intake.editorTimeId)
             assertEquals(
@@ -827,16 +875,16 @@ class IntakeAddAppTest {
             h.settle()
             h.scrollToDescription("Еда, приём в 08:00, не важно")
             h.clickDescription("Еда, приём в 08:00, не важно")
-            h.waitUntil { h.state.intake.editorMealId != null }
+            h.waitUntil("After tapping 'Еда, приём в 08:00, не важно'") { h.state.intake.editorMealId != null }
             h.settle()
             h.clickText("До еды")
-            h.waitUntil { h.state.intake.editorMealId == null }
+            h.waitUntil("After tapping 'До еды'") { h.state.intake.editorMealId == null }
             h.settle()
 
             // The second intake at 14:00.
             h.scrollToText("Ещё приём")
             h.clickText("Ещё приём")
-            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.waitUntil("After tapping 'Ещё приём'") { h.state.intake.editor?.times?.size == 2 }
             h.settle()
             h.scrollToDescription("Доза в 14:00")
             h.setText("Доза в 14:00", "3")
@@ -844,16 +892,16 @@ class IntakeAddAppTest {
             h.settle()
             h.scrollToDescription("Еда, приём в 14:00, до еды")
             h.clickDescription("Еда, приём в 14:00, до еды")
-            h.waitUntil { h.state.intake.editorMealId != null }
+            h.waitUntil("After tapping 'Еда, приём в 14:00, до еды'") { h.state.intake.editorMealId != null }
             h.settle()
             h.clickText("После еды")
-            h.waitUntil { h.state.intake.editorMealId == null }
+            h.waitUntil("After tapping 'После еды'") { h.state.intake.editorMealId == null }
             h.settle()
 
             // The third intake at 20:00.
             h.scrollToText("Ещё приём")
             h.clickText("Ещё приём")
-            h.waitUntil { h.state.intake.editor?.times?.size == 3 }
+            h.waitUntil("After tapping 'Ещё приём'") { h.state.intake.editor?.times?.size == 3 }
             h.settle()
             h.scrollToDescription("Доза в 20:00")
             h.setText("Доза в 20:00", "4")
@@ -861,10 +909,10 @@ class IntakeAddAppTest {
             h.settle()
             h.scrollToDescription("Еда, приём в 20:00, после еды")
             h.clickDescription("Еда, приём в 20:00, после еды")
-            h.waitUntil { h.state.intake.editorMealId != null }
+            h.waitUntil("After tapping 'Еда, приём в 20:00, после еды'") { h.state.intake.editorMealId != null }
             h.settle()
             h.clickText("Во время еды")
-            h.waitUntil { h.state.intake.editorMealId == null }
+            h.waitUntil("After tapping 'Во время еды'") { h.state.intake.editorMealId == null }
             h.settle()
 
             assertEquals(
@@ -883,12 +931,12 @@ class IntakeAddAppTest {
             // The sheet of the middle intake has no delete action.
             h.scrollToText("14:00")
             h.clickText("14:00")
-            h.waitUntil { h.state.intake.editorTimeId != null }
+            h.waitUntil("After tapping '14:00'") { h.state.intake.editorTimeId != null }
             h.settle()
             assertFalse(h.scene.hasText("Удалить приём"))
             assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
             h.clickText("Готово")
-            h.waitUntil { h.state.intake.editorTimeId == null }
+            h.waitUntil("After tapping 'Готово'") { h.state.intake.editorTimeId == null }
             h.settle()
 
             // Its trash removes only the middle intake.
@@ -902,7 +950,7 @@ class IntakeAddAppTest {
             }
             h.scrollToDescription("Удалить приём в 14:00")
             h.clickDescription("Удалить приём в 14:00")
-            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.waitUntil("After tapping 'Удалить приём в 14:00'") { h.state.intake.editor?.times?.size == 2 }
             h.settle()
             assertEquals(
                 listOf(
@@ -934,7 +982,7 @@ class IntakeAddAppTest {
             // Removing another leaves one intake without a trash.
             h.scrollToDescription("Удалить приём в 20:00")
             h.clickDescription("Удалить приём в 20:00")
-            h.waitUntil { h.state.intake.editor?.times?.size == 1 }
+            h.waitUntil("After tapping 'Удалить приём в 20:00'") { h.state.intake.editor?.times?.size == 1 }
             h.settle()
             assertEquals(
                 listOf(DraftTime(1, LocalTime(8, 0), "2", MealRelation.BEFORE)),
@@ -988,7 +1036,7 @@ class IntakeAddAppTest {
             // A new time copies the relation of the last one.
             h.scrollToText("Ещё приём")
             h.clickText("Ещё приём")
-            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.waitUntil("After tapping 'Ещё приём'") { h.state.intake.editor?.times?.size == 2 }
             h.settle()
             assertEquals(
                 listOf(MealRelation.BEFORE, MealRelation.BEFORE),
@@ -997,11 +1045,11 @@ class IntakeAddAppTest {
 
             h.scrollToDescription("Еда, приём в 14:00, до еды")
             h.clickDescription("Еда, приём в 14:00, до еды")
-            h.waitUntil { h.state.intake.editorMealId != null }
+            h.waitUntil("After tapping 'Еда, приём в 14:00, до еды'") { h.state.intake.editorMealId != null }
             h.settle()
             assertTrue(h.scene.hasText("Приём в 14:00"))
             h.clickText("После еды")
-            h.waitUntil { h.state.intake.editorMealId == null }
+            h.waitUntil("After tapping 'После еды'") { h.state.intake.editorMealId == null }
             h.settle()
             assertEquals(
                 listOf(MealRelation.BEFORE, MealRelation.AFTER),
@@ -1041,7 +1089,7 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.editor?.name == "Витамин D3 новая" }
             h.settle()
             h.clickText("Ещё приём")
-            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.waitUntil("After tapping 'Ещё приём'") { h.state.intake.editor?.times?.size == 2 }
             h.settle()
 
             val saved = with(AppState.Saver) {
