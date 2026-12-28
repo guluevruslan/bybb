@@ -8,7 +8,9 @@ import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -184,7 +186,8 @@ class HomeScreenshotTest {
             scene.frame(FRAME_NANO)
             scene.click(358f, 40f)
             scene.click(120f, 120f)
-            scene.click(340f, 348f)
+            val create = scene.nodeByDescription("Новая программа")
+            scene.click(create.center().x, create.center().y)
             scene.click(100f, 460f)
             scene.click(286f, 802f)
         } finally {

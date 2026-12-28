@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -111,6 +112,7 @@ fun AddTextAction(
     modifier: Modifier = Modifier,
     description: String? = null,
     onCard: Boolean = false,
+    verticalPadding: Dp = 6.dp,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -123,6 +125,7 @@ fun AddTextAction(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = verticalPadding)
             .then(semanticsModifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

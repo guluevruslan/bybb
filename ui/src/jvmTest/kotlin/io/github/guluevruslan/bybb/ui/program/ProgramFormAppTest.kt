@@ -901,7 +901,8 @@ class ProgramFormAppTest {
             assertEquals(AppScreen.Program, state.screen)
 
             // Add action on the empty program opens the program picker.
-            clock.click(scene, 44f, 274f)
+            val addAction = scene.nodeByText("Упражнение или занятие")
+            clock.click(scene, addAction.center().x, addAction.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForProgram)
@@ -930,7 +931,8 @@ class ProgramFormAppTest {
             assertEquals(AppScreen.Program, state.screen)
 
             // Back in the picker also returns to the program.
-            clock.click(scene, 44f, 349f)
+            val addAgain = scene.nodeByText("Упражнение или занятие")
+            clock.click(scene, addAgain.center().x, addAgain.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             clock.click(scene, 15f, 34f)
@@ -970,7 +972,8 @@ class ProgramFormAppTest {
             assertEquals(AppScreen.Program, state.screen)
 
             // Open the program picker from the add action under one item.
-            clock.click(scene, 44f, 349f)
+            val addAction = scene.nodeByText("Упражнение или занятие")
+            clock.click(scene, addAction.center().x, addAction.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
 
@@ -1042,7 +1045,8 @@ class ProgramFormAppTest {
             clock.settle(scene)
 
             // First change: add row from the program picker while the writer is slow.
-            clock.click(scene, 44f, 349f)
+            val addAction = scene.nodeByText("Упражнение или занятие")
+            clock.click(scene, addAction.center().x, addAction.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
