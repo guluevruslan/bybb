@@ -247,6 +247,7 @@ class MenuAppTest {
                 "БАДы и витамины",
                 "Настройки",
                 "Обратная связь",
+                "Конфиденциальность",
             )
             for (title in titles) {
                 val row = h.scene.nodes().firstOrNull { node ->

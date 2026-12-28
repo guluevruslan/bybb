@@ -20,7 +20,10 @@ import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.ui.testing.FoodDiaryScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.emptyFoodDay
+import io.github.guluevruslan.bybb.ui.testing.foodEntry
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import java.util.Locale
 import kotlin.test.Test
@@ -49,22 +52,23 @@ class FoodScreenshotTest {
         foodRef: String? = null,
         unit: FoodUnitKind? = null,
         state: String? = null,
-    ): FoodLogEntry = FoodLogEntry(
+    ): FoodLogEntry = foodEntry(
         id = id,
         day = day,
         meal = meal,
+        name = name,
+        amount = amount,
+        kcalTenths = kcalTenths,
+        proteinTenths = proteinTenths,
+        fatTenths = fatTenths,
+        carbsTenths = carbsTenths,
         position = position,
         foodRef = foodRef,
-        name = name,
-        state = state,
-        amount = amount,
-        nutrients = Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths),
-        totals = null,
-        createdAt = 0L,
         unit = unit,
+        state = state,
     )
 
-    private fun emptyDay(day: LocalDate) = FoodDay(day, emptyList(), null, null, emptyList(), null)
+    private fun emptyDay(day: LocalDate) = emptyFoodDay(day)
 
     private val usualNorm = Norm(
         id = "n1",
@@ -274,40 +278,15 @@ class FoodScreenshotTest {
         mealLists: List<MealList> = emptyList(),
         stateFactory: () -> FoodState = { FoodState() },
     ) {
-        val state = remember { stateFactory() }
-        val plain = if (language == "ru") {
-            listOf("Завтрак", "Обед", "Ужин", "Перекус")
-        } else {
-            listOf("Breakfast", "Lunch", "Dinner", "Snack")
-        }
-        val source = remember {
-            FoodSource(
-                mode = flowOf(mode),
-                plainMeals = flowOf(plain),
-                norms = flowOf(listOfNotNull(norm)),
-                mealLists = flowOf(mealLists),
-                day = { date ->
-                    flowOf(
-                        when {
-                            date == day.day -> day
-                            previous != null && date == previous.day -> previous
-                            else -> emptyDay(date)
-                        },
-                    )
-                },
-                previousDay = { date ->
-                    if (date == day.day) previous?.day else null
-                },
-            )
-        }
-        FoodHost(
-            state = state,
-            source = source,
-            actions = NoFoodActions,
-            language = language,
+        FoodDiaryScreenshotContent(
+            mode = mode,
+            day = day,
+            previous = previous,
             today = today,
-            onMessage = {},
-            onCalendar = {},
+            language = language,
+            norm = norm,
+            mealLists = mealLists,
+            stateFactory = stateFactory,
         )
     }
 

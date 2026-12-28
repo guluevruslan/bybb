@@ -7,7 +7,11 @@ import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.testing.LogScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.logDraft
+import io.github.guluevruslan.bybb.ui.testing.logSlots
+import io.github.guluevruslan.bybb.ui.testing.logState
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlin.time.Duration.Companion.seconds
@@ -23,24 +27,10 @@ class LogScreenshotTest {
     private fun draft(
         kind: SetKind = SetKind.WEIGHT_REPS,
         values: SetValues = SetValues(weightGrams = 60_000, reps = 8),
-    ) = LogDraft(
-        itemId = "item",
-        kind = kind,
-        weightStepGrams = 2500,
-        values = values,
-    )
+    ) = logDraft(kind = kind, values = values)
 
-    private fun slots(logged: List<String>, current: String, correcting: Boolean = false) = buildList {
-        logged.forEachIndexed { index, text ->
-            add(LogSlot(text, LogSlotKind.LOGGED, "s${index + 1}"))
-        }
-        add(LogSlot(current, if (correcting) LogSlotKind.CORRECTING else LogSlotKind.CURRENT))
-        var next = current.toIntOrNull()?.plus(1) ?: 1
-        while (size < 4) {
-            add(LogSlot(next.toString(), LogSlotKind.NEXT))
-            next++
-        }
-    }
+    private fun slots(logged: List<String>, current: String, correcting: Boolean = false) =
+        logSlots(logged = logged, current = current, correcting = correcting)
 
     private fun state(
         name: String = "Тяга штанги в наклоне",
@@ -56,17 +46,18 @@ class LogScreenshotTest {
         timer: SetTimer? = null,
         prepSeconds: Int = 5,
         showWarmUp: Boolean = true,
-    ) = LogState(
+    ) = logState(
         name = name,
         move = move,
         last = last,
-        header = LogHeader(workoutName, startedAt),
         slots = slots,
         draft = draft,
         canCorrect = canCorrect,
         note = note,
         rest = rest,
         canFinish = canFinish,
+        workoutName = workoutName,
+        startedAt = startedAt,
         timer = timer,
         prepSeconds = prepSeconds,
         showWarmUp = showWarmUp,
@@ -74,26 +65,7 @@ class LogScreenshotTest {
 
     @Composable
     private fun Content(state: LogState) {
-        LogScreen(
-            state = state,
-            onBack = {},
-            onCard = {},
-            onDraft = {},
-            onLog = {},
-            onCorrect = {},
-            onCorrectSet = {},
-            onNote = {},
-            onExtend = {},
-            onSkip = {},
-            onFinish = {},
-            onStartTimer = {},
-            onStopTimer = {},
-            onSkipPrep = {},
-            onCancelTimer = {},
-            onPrep = {},
-            onDeleteStopped = {},
-            now = { nowAt },
-        )
+        LogScreenshotContent(state = state, now = { nowAt })
     }
 
     @Test

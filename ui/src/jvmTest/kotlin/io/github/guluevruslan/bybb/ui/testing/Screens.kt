@@ -217,6 +217,7 @@ fun screenshot(
     fileName: String,
     width: Int,
     height: Int,
+    density: Float = 1f,
     fontScale: Float = 1f,
     dark: Boolean = false,
     locale: Locale = RuLocale,
@@ -226,7 +227,7 @@ fun screenshot(
         val scene = testScene(
             width = width,
             height = height,
-            density = Density(1f, fontScale),
+            density = Density(density, fontScale),
         ) {
             BybbTheme(dark = dark) {
                 content()

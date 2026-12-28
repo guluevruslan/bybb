@@ -12,7 +12,10 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.ui.testing.IntakeDayScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.intakeItem
+import io.github.guluevruslan.bybb.ui.testing.intakePlan
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import java.util.Locale
@@ -33,12 +36,13 @@ class IntakeScreensTest {
         end: CourseEnd = CourseEnd.Never,
         time: LocalTime = LocalTime(8, 0),
         amountMilli: Int = 1000,
-    ) = IntakePlan(
+    ) = intakePlan(
         from = from,
         start = start,
         repeat = repeat,
         end = end,
-        times = listOf(IntakeTime(time, amountMilli)),
+        time = time,
+        amountMilli = amountMilli,
     )
 
     private fun item(
@@ -47,14 +51,7 @@ class IntakeScreensTest {
         unit: DoseUnit,
         meal: MealRelation,
         plans: List<IntakePlan>,
-    ) = IntakeItem(
-        id = id,
-        name = name,
-        unit = unit,
-        plans = plans.map { plan ->
-            plan.copy(times = plan.times.map { time -> time.copy(meal = meal) })
-        },
-    )
+    ) = intakeItem(id = id, name = name, unit = unit, meal = meal, plans = plans)
 
     private fun dayItems(english: Boolean = false): List<IntakeItem> = listOf(
         item(
@@ -128,21 +125,12 @@ class IntakeScreensTest {
         language: String = "ru",
         stateFactory: () -> IntakeState = { IntakeState() },
     ) {
-        val state = remember { stateFactory() }
-        val source = remember(items, records) {
-            IntakeSource(
-                items = flowOf(items),
-                records = { _, _ -> flowOf(records) },
-            )
-        }
-        IntakeHost(
-            state = state,
-            source = source,
-            language = language,
+        IntakeDayScreenshotContent(
+            items = items,
             today = today,
-            currentTime = { LocalTime(10, 15) },
-            onMessage = {},
-            onCalendar = {},
+            records = records,
+            language = language,
+            stateFactory = stateFactory,
         )
     }
 

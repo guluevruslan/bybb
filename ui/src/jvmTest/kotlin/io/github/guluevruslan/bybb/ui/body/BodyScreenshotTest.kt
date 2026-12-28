@@ -23,7 +23,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_composition
 import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
+import io.github.guluevruslan.bybb.ui.testing.BodyMetricScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.bodyRecord
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -35,7 +37,7 @@ class BodyScreenshotTest {
     private val today = LocalDate(2026, 12, 22)
 
     private fun record(metric: BodyMetric, day: LocalDate, value: Int) =
-        BodyRecord(metric = metric, day = day, value = value)
+        bodyRecord(metric = metric, day = day, value = value)
 
     private fun sampleRecords(): List<BodyRecord> {
         val todayRecords = listOf(
@@ -302,40 +304,19 @@ class BodyScreenshotTest {
     )
 
     @Composable
-    private fun partTitle(part: BodyPart): String = when (part) {
-        BodyPart.BASIC -> stringResource(Res.string.body_basic)
-        BodyPart.COMPOSITION -> stringResource(Res.string.body_composition)
-        BodyPart.GIRTH -> stringResource(Res.string.body_girth)
-    }
-
-    @Composable
     private fun MetricContent(
         metric: BodyMetric,
         records: List<BodyRecord> = metricRecords(),
         period: BodyPeriod = BodyPeriod.THREE_MONTHS,
         locale: String = "ru",
     ) {
-        val separator = if (locale == "en") '.' else ','
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(BybbTheme.colors.background),
-        ) {
-            BodyMetricScreen(
-                metric = metric,
-                records = records,
-                today = today,
-                period = period,
-                selectedDay = null,
-                decimalSeparator = separator,
-                backTitle = partTitle(metric.part),
-                onBack = {},
-                onPeriod = {},
-                onSelectDay = {},
-                onAdd = {},
-                onEdit = { _, _ -> },
-            )
-        }
+        BodyMetricScreenshotContent(
+            metric = metric,
+            records = records,
+            today = today,
+            period = period,
+            locale = locale,
+        )
     }
 
     @Composable

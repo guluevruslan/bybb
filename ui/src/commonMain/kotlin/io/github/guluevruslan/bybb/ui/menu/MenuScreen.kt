@@ -40,6 +40,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_calendar_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_feedback
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_food_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.menu_privacy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workouts_sub
@@ -59,6 +60,7 @@ fun MenuScreen(
     onSupplements: () -> Unit,
     onSettings: () -> Unit,
     onFeedback: () -> Unit,
+    onPrivacy: () -> Unit,
     workoutsSubtitle: MenuSubtitle = MenuSubtitle.Fixed,
     nutritionSubtitle: MenuSubtitle = MenuSubtitle.Fixed,
     supplementsSubtitle: MenuSubtitle = MenuSubtitle.Fixed,
@@ -172,6 +174,17 @@ fun MenuScreen(
                         icon = BybbIconKind.CHAT,
                         title = stringResource(Res.string.menu_feedback),
                         onClick = onFeedback,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.line),
+                    )
+                    MenuPlainRow(
+                        icon = BybbIconKind.INFO,
+                        title = stringResource(Res.string.menu_privacy),
+                        onClick = onPrivacy,
                     )
                 }
             }

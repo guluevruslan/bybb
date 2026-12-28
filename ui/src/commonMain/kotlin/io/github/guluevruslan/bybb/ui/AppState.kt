@@ -95,6 +95,7 @@ enum class AppScreen {
     Intakes,
     SettingsBackup,
     Feedback,
+    Privacy,
 }
 
 /** The page of one part of My body. */
@@ -408,6 +409,7 @@ class AppState internal constructor(
                     AppScreen.Intakes -> "Intakes"
                     AppScreen.SettingsBackup -> "SettingsBackup"
                     AppScreen.Feedback -> "Feedback"
+                    AppScreen.Privacy -> "Privacy"
                 }
             }
             var path = ""
@@ -890,6 +892,12 @@ class AppState internal constructor(
     fun openFeedback() {
         if (screen != AppScreen.Menu) return
         stack.add(AppScreen.Feedback)
+    }
+
+    /** Opens Privacy from the menu; a double tap keeps one screen. */
+    fun openPrivacy() {
+        if (screen != AppScreen.Menu) return
+        stack.add(AppScreen.Privacy)
     }
 
     fun openSettingsExercises() {
