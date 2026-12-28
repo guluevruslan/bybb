@@ -397,6 +397,11 @@ class IntakeCalendarAppTest {
 
             h.clickDesc("22 декабря, принято 1 из 2")
             assertEquals(LocalDate(2026, 12, 22), state.calendarDay)
+            assertEquals(
+                true,
+                h.scene.dnodeByDesc("22 декабря, принято 1 из 2")
+                    .config[SemanticsProperties.Selected],
+            )
             h.waitForText("22 декабря")
             h.waitForText("Принято 1 из 2, пропущено 1")
             h.waitForTextContaining("Пропущено")
@@ -415,6 +420,7 @@ class IntakeCalendarAppTest {
             h.clickDesc("24 декабря, принято 1 из 2")
             h.waitForText("Сегодня, 24 декабря")
             assertEquals(LocalDate(2026, 12, 24), state.calendarDay)
+            assertTrue(h.scene.hasText("Открыть день"))
 
             // The next arrow goes up to 12 months ahead and another month has no list.
             h.clickDesc("Следующий месяц")
@@ -423,6 +429,12 @@ class IntakeCalendarAppTest {
             assertNull(state.calendarDay)
             assertFalse(h.scene.hasText("Открыть день"))
             assertFalse(h.scene.hasText("Сегодня"))
+
+            // The previous arrow returns to the current month.
+            h.clickDesc("Предыдущий месяц")
+            h.waitForText("Декабрь 2026")
+            assertNull(state.calendarMonth)
+            assertTrue(h.scene.hasText("Открыть день"))
         } finally {
             h.close()
         }

@@ -197,7 +197,7 @@ class IntakeCalendarMappingTest {
         assertEquals("", cell.label)
         assertEquals("24 декабря, принято 1 из 2", cell.description)
         assertTrue(cell.enabled)
-        assertFalse(cell.isToday)
+        assertTrue(cell.isToday)
         assertTrue(cell.selected)
         val day = assertNotNull(result.day)
         assertEquals("Сегодня, 24 декабря", day.title)
@@ -482,7 +482,7 @@ class IntakeCalendarMappingTest {
     }
 
     @Test
-    fun todayHasFrameOnlyWhileNoDaySelected() {
+    fun todayKeepsItsMarkWhenAnotherDayOrTodayIsChosen() {
         val noSelection = view(
             items = listOf(item()),
             records = listOf(record(24)),
@@ -496,9 +496,17 @@ class IntakeCalendarMappingTest {
             records = listOf(record(24)),
             selected = LocalDate(2026, 12, 22),
         )
-        assertFalse(otherSelected.cells[23].isToday)
+        assertTrue(otherSelected.cells[23].isToday)
         assertFalse(otherSelected.cells[23].selected)
         assertTrue(otherSelected.cells[21].selected)
+
+        val todaySelected = view(
+            items = listOf(item()),
+            records = listOf(record(24)),
+            selected = today,
+        )
+        assertTrue(todaySelected.cells[23].isToday)
+        assertTrue(todaySelected.cells[23].selected)
     }
 
     @Test

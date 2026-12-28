@@ -416,7 +416,8 @@ class HistoryAppTest {
         try {
             h.waitForContent()
             h.clock.settle(h.scene)
-            assertTrue(h.scene.nodes().any { it.text() == "Декабрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Декабрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
             assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
             val next = h.scene.nodeByDescription("Следующий месяц")
             assertTrue(SemanticsProperties.Disabled in next.config)
@@ -432,7 +433,8 @@ class HistoryAppTest {
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
             assertNull(h.state.historyDay)
             assertFalse(h.scene.nodes().any { it.text() == "Чт, 10 декабря" })
-            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
             val previous = h.scene.nodeByDescription("Предыдущий месяц")
             assertTrue(SemanticsProperties.Disabled in previous.config)
             val nextInNovember = h.scene.nodeByDescription("Следующий месяц")
@@ -448,7 +450,8 @@ class HistoryAppTest {
             h.clock.settle(h.scene)
             assertNull(h.state.historyMonth, "The current month is stored as null to follow midnight")
             assertTodaySelected(h)
-            assertTrue(h.scene.nodes().any { it.text() == "Декабрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Декабрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
             assertTrue(
                 SemanticsProperties.Disabled in
                     h.scene.nodeByDescription("Следующий месяц").config,
@@ -482,7 +485,8 @@ class HistoryAppTest {
         try {
             h.waitForContent()
             h.clock.settle(h.scene)
-            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
             assertFalse(h.scene.nodes().any { it.text().startsWith("Вт, 24 ноября") })
 
             // A tap on a day selects it and shows its card.
@@ -512,7 +516,8 @@ class HistoryAppTest {
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
             assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
-            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
             assertTrue(h.scene.nodes().any { it.text() == "Вт, 24 ноября" })
 
             // A row of the month also opens the workout; system back returns to History.
@@ -526,7 +531,8 @@ class HistoryAppTest {
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
             assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
-            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
         } finally {
             h.close()
         }
@@ -611,7 +617,8 @@ class HistoryAppTest {
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
             assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
             h.clock.settle(h.scene)
-            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноябрь" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
         } finally {
             h.close()
         }
@@ -737,8 +744,9 @@ class HistoryAppTest {
         try {
             waitUntil { scene.nodes().any { it.text().isNotEmpty() } }
             clock.settle(scene)
-            assertTrue(scene.nodes().any { it.text() == "Декабрь, 15 тренировок" })
-            val monthHeader = "Декабрь, 15 тренировок"
+            assertTrue(scene.nodes().any { it.text() == "Декабрь" })
+            assertTrue(scene.nodes().any { it.text() == "15 тренировок" })
+            val monthHeader = "Декабрь"
             val beforeTop = scene.nodes().first { it.text() == monthHeader }.positionInRoot.y
             repeat(12) {
                 scene.sendPointerEvent(
@@ -770,7 +778,8 @@ class HistoryAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.History, state.screen)
             assertNull(state.historyMonth)
-            assertTrue(scene.nodes().any { it.text() == "Декабрь, 15 тренировок" })
+            assertTrue(scene.nodes().any { it.text() == "Декабрь" })
+            assertTrue(scene.nodes().any { it.text() == "15 тренировок" })
             val returned = scene.nodes().first { it.text() == rowText }
             assertEquals(rowTop, returned.boundsInRoot.top, 0.5f, "The scroll position was lost")
         } finally {
@@ -1198,7 +1207,8 @@ class HistoryAppTest {
                 h.clickNode(next)
                 h.clock.settle(h.scene)
                 assertNull(h.state.historyMonth)
-                assertTrue(h.scene.nodes().any { it.text() == "Декабрь, 1 тренировка" })
+                assertTrue(h.scene.nodes().any { it.text() == "Декабрь" })
+                assertTrue(h.scene.nodes().any { it.text() == "1 тренировка" })
             } finally {
                 h.close()
             }

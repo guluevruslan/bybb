@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
@@ -140,12 +141,13 @@ class FoodCalendarAppTest {
         val state: FoodState = FoodState(),
         width: Int = 390,
         height: Int = 1400,
+        fontScale: Float = 1f,
     ) {
         val clock = Clock()
         val messages = mutableListOf<String>()
         val openedDays = mutableListOf<LocalDate>()
         val openedMonths = mutableListOf<YearMonth>()
-        val scene = testScene(width = width, height = height, density = Density(1f)) {
+        val scene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
             BybbTheme(dark = false) {
                 val controller = rememberCalendarKind(food.source) { messages += it }
                 HistoryScreen(
@@ -326,10 +328,20 @@ class FoodCalendarAppTest {
             h.waitForDesc("Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме, норма «Обычная»")
             h.waitForDesc("Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал, норма «Обычная»")
             h.waitForDesc("Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Обычная»")
+            assertEquals(
+                true,
+                h.scene.nodeByDescription("Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Обычная»")
+                    .config[SemanticsProperties.Selected],
+            )
             h.waitForText("Сегодня: 1\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, день идёт")
 
             h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
+            assertEquals(
+                true,
+                h.scene.nodeByDescription("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
+                    .config[SemanticsProperties.Selected],
+            )
             h.waitForText("Пн, 21 декабря: 2\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, меньше на 150\u00A0ккал")
             h.clickText("Открыть день")
@@ -374,6 +386,38 @@ class FoodCalendarAppTest {
             h.waitForText("Без нормы")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 11, 9)), h.openedDays)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun bigFontPutsOpenDayLinkOnItsOwnLine(): Unit = withLocale(ru) {
+        val food = FakeCalendar(
+            sums = sums,
+            normsList = listOf(norm),
+            initialKind = CalendarKind.NUTRITION,
+        )
+        val h = Harness(food, fontScale = 1.5f)
+        try {
+            h.waitForText("Открыть день")
+            val title = h.scene.nodes().first {
+                it.text().startsWith("Сегодня:") && it.boundsInRoot.height > 0f
+            }
+            val link = h.scene.nodes().first {
+                it.text() == "Открыть день" && it.boundsInRoot.height > 0f
+            }
+            assertTrue(
+                link.boundsInRoot.top >= title.boundsInRoot.bottom - 1f,
+                "The link is not on its own line: title ${title.boundsInRoot}, link ${link.boundsInRoot}",
+            )
+            val clickable = h.scene.nodes().first {
+                it.text() == "Открыть день" && SemanticsActions.OnClick in it.config
+            }
+            assertTrue(
+                clickable.boundsInRoot.height >= 48f - 1f,
+                "The link is smaller than 48 dp: ${clickable.boundsInRoot}",
+            )
         } finally {
             h.close()
         }

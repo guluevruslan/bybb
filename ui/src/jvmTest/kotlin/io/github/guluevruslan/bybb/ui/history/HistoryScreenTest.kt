@@ -182,19 +182,21 @@ class HistoryScreenTest {
     @Test
     fun monthTitlePluralsInRussian() = withLocale(ru) {
         val expected = listOf(
-            1 to "Декабрь, 1 тренировка",
-            2 to "Декабрь, 2 тренировки",
-            5 to "Декабрь, 5 тренировок",
-            21 to "Декабрь, 21 тренировка",
+            1 to "1 тренировка",
+            2 to "2 тренировки",
+            5 to "5 тренировок",
+            21 to "21 тренировка",
         )
         for ((count, title) in expected) {
             val history = List(count) { index -> workout("w$index", name = "Тренировка $index") }
             val scene = sceneOf(history)
             try {
                 render(scene)
+                val texts = scene.nodes().map { it.text() }
+                assertTrue("Декабрь" in texts, "Missing month title: $texts")
                 assertTrue(
-                    scene.nodes().any { it.text() == title },
-                    "Missing title '$title': ${scene.nodes().map { it.text() }}",
+                    title in texts,
+                    "Missing count '$title': $texts",
                 )
             } finally {
                 scene.closeFrames()
@@ -205,19 +207,21 @@ class HistoryScreenTest {
     @Test
     fun monthTitlePluralsInEnglish() = withLocale(Locale.ENGLISH) {
         val expected = listOf(
-            1 to "December, 1 workout",
-            2 to "December, 2 workouts",
-            5 to "December, 5 workouts",
-            21 to "December, 21 workouts",
+            1 to "1 workout",
+            2 to "2 workouts",
+            5 to "5 workouts",
+            21 to "21 workouts",
         )
         for ((count, title) in expected) {
             val history = List(count) { index -> workout("w$index", name = "Workout $index") }
             val scene = sceneOf(history)
             try {
                 render(scene)
+                val texts = scene.nodes().map { it.text() }
+                assertTrue("December" in texts, "Missing month title: $texts")
                 assertTrue(
-                    scene.nodes().any { it.text() == title },
-                    "Missing title '$title': ${scene.nodes().map { it.text() }}",
+                    title in texts,
+                    "Missing count '$title': $texts",
                 )
             } finally {
                 scene.closeFrames()
@@ -235,7 +239,8 @@ class HistoryScreenTest {
         try {
             render(scene)
             val texts = scene.nodes().map { it.text() }
-            assertTrue("Ноябрь 2025, 7 тренировок" in texts, "Titles: $texts")
+            assertTrue("Ноябрь 2025" in texts, "Titles: $texts")
+            assertTrue("7 тренировок" in texts, "Titles: $texts")
             assertTrue(
                 scene.nodes().any { it.text().contains("20 ноября 2025, 58 минут") },
                 "The row date must include the year: ${scene.nodes().map { it.text() }}",
@@ -680,7 +685,8 @@ class HistoryScreenTest {
             assertTrue(SemanticsActions.OnClick in missed.config)
 
             // Only finished workouts count in the title.
-            assertTrue(nodes.any { it.text() == "Декабрь, 1 тренировка" })
+            assertTrue(nodes.any { it.text() == "Декабрь" })
+            assertTrue(nodes.any { it.text() == "1 тренировка" })
             assertTrue(nodes.any { it.text() == "Бледным отмечены дни по расписанию." })
         } finally {
             scene.closeFrames()
