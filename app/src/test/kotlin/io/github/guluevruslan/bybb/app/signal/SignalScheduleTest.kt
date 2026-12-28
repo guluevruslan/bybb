@@ -14,6 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -166,10 +167,43 @@ class SignalScheduleTest {
         schedule.markFired(signal)
         assertEquals(1, schedule.firedCount)
         val empty = workout(emptyList())
+        // The pending window stays one minute, but a delivered signal must stay
+        // remembered while a late alarm could still come: 15 minutes plus one.
         assertNull(schedule.next(empty, t0 + 60.seconds))
         assertEquals(1, schedule.firedCount)
-        assertNull(schedule.next(empty, t0 + 60.seconds + 1.milliseconds))
+        assertNull(schedule.next(empty, t0 + 16.minutes))
+        assertEquals(1, schedule.firedCount)
+        assertNull(schedule.next(empty, t0 + 16.minutes + 1.milliseconds))
         assertEquals(0, schedule.firedCount)
+    }
+
+    @Test
+    fun aDeliveredSignalIsNotForgottenBeforeALateAlarmCouldCome() {
+        var saved = emptySet<WorkoutSignal>()
+        val store = object : DeliveredSignalStore {
+            override fun load(): Set<WorkoutSignal> = saved
+
+            override fun save(signals: Set<WorkoutSignal>) {
+                saved = signals
+            }
+        }
+        val restAt = t0 + 60.seconds
+        val signal = WorkoutSignal(SignalKind.REST_END, "a", restAt)
+        val w = workout(listOf(item("a")), rest = RestTimer(restAt), lastLoggedItemId = "a")
+        val service = SignalSchedule(store = store)
+        assertTrue(service.claimFired(signal))
+
+        // The process dies; a restarted service runs pending() 61 seconds later.
+        val restarted = SignalSchedule(store = store)
+        assertNull(restarted.next(w, restAt + 61.seconds))
+        assertTrue(restarted.wasFired(signal))
+        assertEquals(1, restarted.firedCount)
+
+        // The alarm comes up to fifteen minutes late and must not deliver it again.
+        val alarmNow = restAt + 10.minutes
+        assertFalse(alarmDelivers(signal.at, alarmNow, restarted.wasFired(signal)))
+        assertFalse(restarted.claimFired(signal))
+        assertEquals(1, restarted.firedCount)
     }
 
     @Test

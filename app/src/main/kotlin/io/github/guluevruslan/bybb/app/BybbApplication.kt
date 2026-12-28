@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.app.lock.LockState
 import io.github.guluevruslan.bybb.app.reminder.IntakeReminders
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.reminder.Reminders
+import io.github.guluevruslan.bybb.app.signal.SignalFileStore
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalSchedule
 import io.github.guluevruslan.bybb.data.BodyRepository
@@ -123,7 +124,9 @@ class BybbApplication : Application() {
     val intakeReminders: IntakeReminders by lazy { IntakeReminders(this) }
 
     /** One schedule for the whole process, so a signal fires once across service restarts. */
-    val signals = SignalSchedule()
+    val signals: SignalSchedule by lazy {
+        SignalSchedule(store = SignalFileStore(File(filesDir, SIGNAL_DELIVERED_FILE)))
+    }
 
     @Volatile
     var activityStarted: Boolean = false
@@ -201,5 +204,6 @@ class BybbApplication : Application() {
 
     private companion object {
         const val INTAKE_CHECK_DEBOUNCE_MILLIS = 500L
+        const val SIGNAL_DELIVERED_FILE = "delivered_signals.txt"
     }
 }

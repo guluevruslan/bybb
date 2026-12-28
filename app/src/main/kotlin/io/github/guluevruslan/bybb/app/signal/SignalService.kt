@@ -1,44 +1,37 @@
 package io.github.guluevruslan.bybb.app.signal
 
-import android.Manifest
 import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
-import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.Workout
-import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSignal
+import io.github.guluevruslan.bybb.data.currentSignals
 import io.github.guluevruslan.bybb.data.retry.retryOnFailure
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Foreground service of the health type that delivers the signals of the
@@ -168,6 +161,7 @@ class SignalService : Service() {
                         duringWorkoutAllowed(notifications, it.notifyDuring)
                     } ?: notifications.duringWorkoutOn
                     if (workout == null || (!duringWorkoutOn && !app.activityStarted)) {
+                        SignalAlarms.cancelAll(this@SignalService)
                         schedule.forgetWorkout()
                         if (!duringWorkoutOn) {
                             lastShown = null
@@ -182,6 +176,7 @@ class SignalService : Service() {
                         return@collectLatest
                     }
                     if (!duringWorkoutOn) {
+                        SignalAlarms.cancelAll(this@SignalService)
                         ServiceCompat.stopForeground(
                             this@SignalService,
                             ServiceCompat.STOP_FOREGROUND_REMOVE,
@@ -208,11 +203,15 @@ class SignalService : Service() {
     ) {
         while (true) {
             val now = Clock.System.now()
-            val signal = schedule.next(workout, now) ?: break
-            if (schedule.isLate(signal, now)) {
-                schedule.markFired(signal)
-                continue
+            if (duringWorkoutOn) {
+                val wanted = workout.currentSignals()
+                    .filter { it.at >= now - SIGNAL_ALARM_LATE_LIMIT }
+                    .filterNot { schedule.wasFired(it) }
+                SignalAlarms.replace(this, wanted, now)
+            } else {
+                SignalAlarms.cancelAll(this)
             }
+            val signal = schedule.next(workout, now) ?: break
             val item = signal.itemId?.let { id -> workout.items.firstOrNull { it.id == id } }
             if (duringWorkoutOn) {
                 val progress = SignalNotifications.progress(
@@ -227,13 +226,25 @@ class SignalService : Service() {
                 showForeground(progress)
             }
             val leftMillis = (signal.at - now).inWholeMilliseconds
-            val lock = acquireWakeLock(leftMillis.coerceAtLeast(0L) + WAKE_LOCK_EXTRA_MILLIS)
+            val lock = if (signalWake(signal.at, now) == SignalWake.WAKE_LOCK) {
+                acquireWakeLock(leftMillis.coerceAtLeast(0L) + WAKE_LOCK_EXTRA_MILLIS)
+            } else {
+                null
+            }
             try {
-                awaitWallClock(signal.at)
+                awaitSignal(signal)
                 val firedAt = Clock.System.now()
-                schedule.markFired(signal)
-                if (!schedule.isLate(signal, firedAt)) {
-                    fire(app, workout, signal, item, settings.weightUnit, duringWorkoutOn)
+                if (!schedule.isLate(signal, firedAt) && schedule.claimFired(signal)) {
+                    fireSignal(
+                        context = this,
+                        app = app,
+                        workout = workout,
+                        signal = signal,
+                        item = item,
+                        library = library,
+                        weightUnit = settings.weightUnit,
+                        duringWorkoutOn = duringWorkoutOn,
+                    )
                 }
             } finally {
                 releaseWakeLock(lock)
@@ -249,65 +260,18 @@ class SignalService : Service() {
         loopJob?.cancel()
     }
 
-    private fun fire(
-        app: BybbApplication,
-        workout: Workout,
-        signal: WorkoutSignal,
-        item: WorkoutItem?,
-        weightUnit: WeightUnit,
-        duringWorkoutOn: Boolean,
-    ) {
-        when (
-            signalDelivery(
-                activityStarted = app.activityStarted,
-                duringWorkoutOn = duringWorkoutOn,
-                canNotify = canNotify(),
-            )
-        ) {
-            SignalDelivery.SOUND -> SignalSound.play(app)
-            SignalDelivery.NOTIFICATION -> notifyAlert(
-                SignalNotifications.alert(
-                    this,
-                    library,
-                    workout,
-                    signal,
-                    item,
-                    weightUnit,
-                ),
-            )
-            SignalDelivery.SILENT -> Unit
-        }
-    }
-
-    private fun canNotify(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (
-                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                return false
-            }
-        }
-        return NotificationManagerCompat.from(this).areNotificationsEnabled()
-    }
-
-    private fun notifyAlert(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (
-                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                return
-            }
-        }
-        NotificationManagerCompat.from(this).notify(SignalNotifications.ALERT_ID, notification)
-    }
-
-    private suspend fun awaitWallClock(target: Instant) {
+    private suspend fun awaitSignal(signal: WorkoutSignal) {
         while (true) {
-            val left = target - Clock.System.now()
+            if (schedule.wasFired(signal)) return
+            val left = signal.at - Clock.System.now()
             if (left <= Duration.ZERO) return
-            delay(left.inWholeMilliseconds.coerceAtLeast(1L))
+            // Wake every half minute to read the clock again, because a delay
+            // does not count the time the phone slept; also stop at once when
+            // the alarm receiver claims this signal.
+            val step = minOf(left.inWholeMilliseconds.coerceAtLeast(1L), AWAIT_STEP_MILLIS)
+            withTimeoutOrNull(step) {
+                schedule.firedSignals.first { signal in it }
+            }
         }
     }
 
@@ -338,5 +302,6 @@ class SignalService : Service() {
 
         private const val WAKE_LOCK_TAG = "bybb:signal"
         private const val WAKE_LOCK_EXTRA_MILLIS = 10_000L
+        private const val AWAIT_STEP_MILLIS = 30_000L
     }
 }

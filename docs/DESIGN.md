@@ -416,6 +416,15 @@ Proposed, to be confirmed on the mockups:
   Signals of a workout (end of a rest, goal of a timer, plan of an activity) come from a foreground service of the type
   `health`, which runs only while one of them is ahead; exact alarms are not used, because Android 14 denies them by
   default. With the app open the signal is a sound and a vibration, otherwise a notification of its own channel.
+  The processor is kept awake for a signal no longer than one hour: a nearer signal holds a partial wake lock until
+  its instant as before, a later one holds none and waits for an ordinary alarm for its instant. Every signal of a
+  running workout also has an ordinary alarm (`setAndAllowWhileIdle`, `RTC_WAKEUP`, no exact alarm and no permission)
+  as a safety net for a killed process: for a signal within the hour it goes off a minute after the signal, for a
+  later one at the signal. A receiver delivers that one signal once, the same way as the service, if it is at most
+  15 minutes late and was not delivered yet; the delivered signals are kept in a private file of the app, so the
+  signal survives the death of the process. Alarms are replaced or cancelled when a signal changes, is skipped,
+  extended or paused, when the workout ends, and when notifications during the workout are off; quiet mode keeps its
+  behaviour and no notification comes from an alarm.
   Workout reminders use an ordinary alarm that also works in Doze and may come a few minutes late; it needs no permission.
   One alarm is set for the nearest reminder and set again after a reboot, an app update and a change of time or time zone.
   There is no reminder while a workout is running.

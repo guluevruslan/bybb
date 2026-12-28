@@ -20,35 +20,37 @@ data class WorkoutSignal(
 )
 
 /**
- * Signals of a running workout that are still ahead at [now], ordered by
- * their instant and then by kind. A signal at exactly [now] is kept.
+ * All signals of a running workout, ordered by their instant and then by
+ * kind, without any time filter. An alarm that fires after its instant can
+ * still tell whether the signal belongs to the current workout.
  */
-fun Workout.signals(now: Instant): List<WorkoutSignal> {
+fun Workout.currentSignals(): List<WorkoutSignal> {
     val result = mutableListOf<WorkoutSignal>()
     rest.endsAt?.let { end ->
-        if (end >= now) {
-            result += WorkoutSignal(SignalKind.REST_END, lastLoggedItemId, end)
-        }
+        result += WorkoutSignal(SignalKind.REST_END, lastLoggedItemId, end)
     }
     for (item in items) {
         if (item.done) continue
         item.timer?.let { timer ->
-            if (timer.goalAt >= now) {
-                result += WorkoutSignal(SignalKind.TIMER_GOAL, item.id, timer.goalAt)
-            }
+            result += WorkoutSignal(SignalKind.TIMER_GOAL, item.id, timer.goalAt)
         }
         val plannedMinutes = item.plannedMinutes
         val runningSince = item.activity.runningSince
         if (plannedMinutes != null && runningSince != null) {
             val remaining = plannedMinutes * 60L - item.activity.accumulatedSeconds
             val goalAt = runningSince + remaining.seconds
-            if (goalAt >= now) {
-                result += WorkoutSignal(SignalKind.ACTIVITY_PLAN, item.id, goalAt)
-            }
+            result += WorkoutSignal(SignalKind.ACTIVITY_PLAN, item.id, goalAt)
         }
     }
     return result.sortedWith(compareBy<WorkoutSignal>({ it.at }, { it.kind }))
 }
+
+/**
+ * Signals of a running workout that are still ahead at [now], ordered by
+ * their instant and then by kind. A signal at exactly [now] is kept.
+ */
+fun Workout.signals(now: Instant): List<WorkoutSignal> =
+    currentSignals().filter { it.at >= now }
 
 data class NextSet(
     val item: WorkoutItem,
