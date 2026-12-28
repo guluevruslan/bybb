@@ -4,6 +4,8 @@ import android.os.Build
 import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeNotificationPlanner
+import io.github.guluevruslan.bybb.core.intake.IntakeShownSlot
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.nextCourseNoticeAt

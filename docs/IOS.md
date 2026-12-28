@@ -12,6 +12,7 @@ differences.
 - Bundle id: `io.github.guluevruslan.bybb`, version from the tag `ios-MAJOR.MINOR.PATCH`.
 - Everything is built on GitHub (`macos-26`, Xcode 26): the development machine cannot build for iOS. Apple accepts only
   uploads made with the iOS 26 SDK or newer ([requirements](https://developer.apple.com/support/upcoming-requirements/)).
+- The Kotlin part is also compiled for iOS on Linux (`ios-compile.yml`), so a compiler error is seen without waiting for a Mac.
 - The paid Apple account is not needed until TestFlight. Until then the app runs on the simulator.
 
 ## What is different on iOS
@@ -33,8 +34,8 @@ differences.
 1. **Shell.** `iosApp`, the shared framework, the database in the folder of the app, the first screen. CI starts the app on a
    simulator and keeps pictures.
 2. **Common start.** Opening the database, the repositories and the background work move from `BybbApplication` to shared code.
-3. **Planners.** The rules of reminders and of the rest signal move from `app` to `core`; a new rule plans at most 64
-   notifications ahead.
+3. **Planners.** The rules of reminders move from `app` to `core` and `data`; `NotificationPlan` plans at most 64
+   notifications ahead, see below.
 4. **Notifications.** Reminders with actions, the end of rest and of timers, permission.
 5. **Lock and settings.** Face ID, hidden content in the app switcher, theme, language, screen kept on during a workout.
 6. **Backup.** Encryption, file window; the same golden files are read by both systems.
@@ -42,6 +43,22 @@ differences.
 8. **TestFlight.** The Apple account, the workflow for tags `ios-*`, the test on a real iPhone.
 
 Steps 1 to 7 need nothing from Apple.
+
+## Notifications ahead
+
+`NotificationPlan` in `data` gives the same moments and texts that the alarms on Android would show one after another; a test
+compares the two. The app makes the plan again at every start, after every change and after a tap on a button.
+
+| Places | For what |
+|---|---|
+| 8 | the end of rest and of timers in a running workout |
+| 56 | reminders: the nearest 40 workout reminders, first supplement reminders and course notices, then repeats |
+
+- Free places of one kind go to the other. A supplement repeated every 15 minutes cannot push out the reminders of the next days.
+- Reminders are planned 60 days ahead, repeats 7 days ahead.
+- During a workout nothing reminds of another workout on the same day.
+- When the app is not opened and no button is tapped for a long time, the reminders end. With three supplement times a day
+  that is after about two weeks.
 
 ## To check on a real iPhone
 

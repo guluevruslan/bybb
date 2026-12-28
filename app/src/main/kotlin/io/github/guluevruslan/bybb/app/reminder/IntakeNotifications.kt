@@ -18,7 +18,17 @@ import io.github.guluevruslan.bybb.app.MainActivity
 import io.github.guluevruslan.bybb.app.R
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeBeforeTime
+import io.github.guluevruslan.bybb.core.intake.IntakeCourseNotification
+import io.github.guluevruslan.bybb.core.intake.IntakeCourseTitle
+import io.github.guluevruslan.bybb.core.intake.IntakeLineText
+import io.github.guluevruslan.bybb.core.intake.IntakeMissedKey
+import io.github.guluevruslan.bybb.core.intake.IntakeMissedNotification
+import io.github.guluevruslan.bybb.core.intake.IntakeMissedShown
+import io.github.guluevruslan.bybb.core.intake.IntakeShownSlot
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
+import io.github.guluevruslan.bybb.core.intake.IntakeSlotNotification
+import io.github.guluevruslan.bybb.core.intake.IntakeSlotTitle
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
