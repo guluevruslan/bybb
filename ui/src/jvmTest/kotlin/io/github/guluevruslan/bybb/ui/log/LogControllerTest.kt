@@ -1,8 +1,10 @@
 package io.github.guluevruslan.bybb.ui.log
 
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.input.NumberDraft
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppState
@@ -27,6 +29,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LogControllerTest {
@@ -83,7 +86,6 @@ class LogControllerTest {
         pending: PendingWorkout,
         sets: List<WorkoutSet> = pending.effective(item),
     ) = LogTarget(
-        workoutId = "w1",
         item = item,
         kind = SetKind.WEIGHT_REPS,
         sets = sets,
@@ -440,7 +442,7 @@ class LogControllerTest {
     }
 
     @Test
-    fun deleteStoppedHidesSetAndSkipsRest() {
+    fun deleteAfterStopHidesSetWithoutSkipRest() {
         runTest {
             val stopped = set("s1", weightGrams = 60_000, reps = 8)
             val workoutItem = item(sets = listOf(stopped))
@@ -454,14 +456,205 @@ class LogControllerTest {
             val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
             val controller = controller(state, pending, actions, scope, shown, busy)
 
-            controller.deleteStopped(target(workoutItem, pending))
+            controller.deleteCorrection(target(workoutItem, pending))
             advanceUntilIdle()
 
-            assertEquals(listOf("deleteSet:s1", "skipRest:w1"), actions.calls)
+            assertEquals(listOf("deleteSet:s1"), actions.calls)
             assertTrue("s1" in pending.hiddenIds)
             assertEquals(emptyList(), pending.sets["i1"].orEmpty())
             val next = draftAfterStop.copy(correction = null, field = null, input = null)
             assertEquals(next.afterLog(emptyList(), emptyList()), state.log)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun deletingOrdinaryCorrectionRestoresDraftValuesAndHidesSet() {
+        runTest {
+            val first = set("s1", weightGrams = 60_000, reps = 8)
+            val second = set("s2", weightGrams = 62_500, reps = 8)
+            val workoutItem = item(sets = listOf(first, second))
+            val pending = PendingWorkout()
+            val base = draft(values = SetValues(weightGrams = 70_000, reps = 6))
+            val correcting = base.startCorrection(second)
+                .copy(values = SetValues(weightGrams = 65_000, reps = 10))
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+
+            controller.deleteCorrection(target(workoutItem, pending))
+            advanceUntilIdle()
+
+            assertEquals(listOf("deleteSet:s2"), actions.calls)
+            assertTrue("s2" in pending.hiddenIds)
+            assertEquals(emptyList(), pending.sets["i1"].orEmpty())
+            assertEquals(base, state.log)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun deletingOnlySetKeepsUserChangedValues() {
+        runTest {
+            val only = set("s1", weightGrams = 60_000, reps = 8)
+            val last = set("last", weightGrams = 50_000, reps = 10)
+            val workoutItem = item(sets = listOf(only)).copy(
+                last = LastResult(
+                    date = LocalDate(2026, 12, 21),
+                    sets = listOf(last),
+                ),
+            )
+            val pending = PendingWorkout()
+            val base = draft(values = SetValues(weightGrams = 70_000, reps = 6))
+            val correcting = base.startCorrection(only)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+
+            controller.deleteCorrection(target(workoutItem, pending))
+            advanceUntilIdle()
+
+            assertEquals(listOf("deleteSet:s1"), actions.calls)
+            assertTrue("s1" in pending.hiddenIds)
+            assertEquals(base, state.log)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun deletingOnlySetWithUnchangedDraftPreparesFirstSetFromLastTime() {
+        runTest {
+            val only = set("s1", weightGrams = 60_000, reps = 8)
+            val last = set("last", weightGrams = 50_000, reps = 10)
+            val workoutItem = item(sets = listOf(only)).copy(
+                last = LastResult(
+                    date = LocalDate(2026, 12, 21),
+                    sets = listOf(last),
+                ),
+            )
+            val pending = PendingWorkout()
+            val base = draft(values = SetValues(weightGrams = 60_000, reps = 8))
+            val correcting = base.startCorrection(only)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+
+            controller.deleteCorrection(target(workoutItem, pending))
+            advanceUntilIdle()
+
+            assertEquals(listOf("deleteSet:s1"), actions.calls)
+            assertEquals(
+                SetValues(weightGrams = 50_000, reps = 10),
+                state.log?.values,
+            )
+            assertNull(state.log?.correction)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun deletingAccidentalSetRepreparesValuesFromRemainingSets() {
+        runTest {
+            val first = set("s1", weightGrams = 10_000, reps = 10)
+            val second = set("s2", weightGrams = 10_000, reps = 10)
+            val accidental = set("s3", weightGrams = 1000, reps = 10)
+            val workoutItem = item(sets = listOf(first, second, accidental))
+            val pending = PendingWorkout()
+            val base = draft(values = SetValues(weightGrams = 1000, reps = 10))
+            val correcting = base.startCorrection(accidental)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+
+            controller.deleteCorrection(target(workoutItem, pending))
+            advanceUntilIdle()
+
+            assertEquals(listOf("deleteSet:s3"), actions.calls)
+            assertTrue("s3" in pending.hiddenIds)
+            assertEquals(
+                SetValues(weightGrams = 10_000, reps = 10),
+                state.log?.values,
+            )
+            assertNull(state.log?.correction)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun deletingOrdinaryCorrectionWithInvalidTypedNumberClosesKeypad() {
+        runTest {
+            val stored = set("s1", weightGrams = 60_000, reps = 8)
+            val workoutItem = item(sets = listOf(stored))
+            val pending = PendingWorkout()
+            val base = draft()
+            val correcting = base.startCorrection(stored)
+                .copy(
+                    values = SetValues(weightGrams = 60_000, reps = 0),
+                    field = LogField.SECOND,
+                    input = LogInput.Number(NumberDraft.reps(0)),
+                )
+            assertNotNull(correcting.problem)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+
+            controller.deleteCorrection(target(workoutItem, pending))
+            advanceUntilIdle()
+
+            assertEquals(listOf("deleteSet:s1"), actions.calls)
+            assertTrue("s1" in pending.hiddenIds)
+            val next = assertNotNull(state.log)
+            assertNull(next.correction)
+            assertNull(next.field)
+            assertNull(next.input)
+            assertEquals(SetValues(weightGrams = 20_000, reps = 10), next.values)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun secondTapWhileDeleteRunsDeletesOnce() {
+        runTest {
+            val first = set("s1", weightGrams = 60_000, reps = 8)
+            val second = set("s2", weightGrams = 62_500, reps = 8)
+            val workoutItem = item(sets = listOf(first, second))
+            val pending = PendingWorkout()
+            val base = draft()
+            val correcting = base.startCorrection(second)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+            val gate = CompletableDeferred<Unit>()
+            actions.gate = gate
+
+            controller.deleteCorrection(target(workoutItem, pending))
+            runCurrent()
+            controller.deleteCorrection(target(workoutItem, pending))
+            runCurrent()
+            assertEquals(1, actions.calls.size)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("deleteSet:s2"), actions.calls)
             assertFalse(busy.on)
         }
     }

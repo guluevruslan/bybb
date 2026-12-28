@@ -17,7 +17,6 @@ import kotlinx.coroutines.withContext
 
 /** The values the callbacks of the log screen capture from the composition. */
 internal class LogTarget(
-    val workoutId: String,
     val item: WorkoutItem,
     val kind: SetKind,
     val sets: List<WorkoutSet>,
@@ -272,26 +271,18 @@ internal class LogController(
         )
     }
 
-    fun deleteStopped(target: LogTarget) {
+    /** Deletes the set of the open correction, ordinary or after a stopped timer. */
+    fun deleteCorrection(target: LogTarget) {
         val itemId = target.item.id
         val current = state.log ?: return
         val correction = current.correction ?: return
-        if (
-            busy.on ||
-            current.itemId != itemId ||
-            !correction.afterStop
-        ) {
-            return
-        }
+        if (busy.on || current.itemId != itemId) return
         val setId = correction.setId
-        val workoutId = target.workoutId
+        val afterStop = correction.afterStop
         val knownNow = target.sets
         writer.launch(
             busy,
-            write = {
-                actions().deleteSet(setId)
-                actions().skipRest(workoutId)
-            },
+            write = { actions().deleteSet(setId) },
             after = {
                 pending.hide(itemId, setId)
                 val remaining = knownNow.filterNot { it.id == setId }
@@ -301,12 +292,15 @@ internal class LogController(
                     latest.itemId == itemId &&
                     latest.correction?.setId == setId
                 ) {
-                    val next = latest.copy(
-                        correction = null,
-                        field = null,
-                        input = null,
-                    )
-                    state.log = next.afterLog(remaining, target.lastSets)
+                    state.log = if (afterStop) {
+                        latest.copy(
+                            correction = null,
+                            field = null,
+                            input = null,
+                        ).afterLog(remaining, target.lastSets)
+                    } else {
+                        latest.afterDelete(knownNow, setId, target.lastSets)
+                    }
                 }
             },
         )

@@ -472,6 +472,43 @@ class LogScreenshotTest {
     }
 
     @Test
+    fun logCorrect360Ru() {
+        val correcting = draft().startCorrection(
+            WorkoutSet(
+                id = "s2",
+                values = SetValues(weightGrams = 62_500, reps = 8),
+                warmUp = false,
+            ),
+        )
+        val correctingState = state(
+            slots = buildList {
+                add(LogSlot("60×8", LogSlotKind.LOGGED))
+                add(LogSlot("62,5×8", LogSlotKind.CORRECTING))
+                add(LogSlot("3", LogSlotKind.CURRENT))
+                add(LogSlot("4", LogSlotKind.NEXT))
+            },
+            draft = correcting,
+            rest = RestTimer(),
+            canFinish = true,
+        )
+        screenshot(
+            fileName = "log-correct-360-light-ru.png",
+            width = 360,
+            height = 800,
+        ) {
+            Content(correctingState)
+        }
+        screenshot(
+            fileName = "log-correct-360-dark-ru.png",
+            width = 360,
+            height = 800,
+            dark = true,
+        ) {
+            Content(correctingState)
+        }
+    }
+
+    @Test
     fun logFirstEn() = screenshots(
         name = "log-first-en",
         screens = listOf(TestScreen.NORMAL),
