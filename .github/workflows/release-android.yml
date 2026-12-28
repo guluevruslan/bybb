@@ -1,0 +1,180 @@
+name: Release Android
+
+on:
+  push:
+    tags:
+      - "android-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: android-release
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Read release version
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash .github/scripts/release-version.sh >> "$GITHUB_OUTPUT"
+
+      - name: Check tag is on main
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG points to a commit that is not in origin/main; releases are made only from main"
+            exit 1
+          fi
+
+      - name: Check released database schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code -- data/schemas
+          untracked="$(git ls-files --others --exclude-standard -- data/schemas)"
+          if [ -n "$untracked" ]; then
+            echo "::error::Untracked files in data/schemas:"
+            echo "$untracked"
+            exit 1
+          fi
+          version="$(sed -nE 's/^internal const val DATABASE_VERSION = ([0-9]+)$/\1/p' data/src/commonMain/kotlin/io/github/guluevruslan/bybb/data/DatabaseMigration.kt)"
+          if [ -z "$version" ]; then
+            echo "::error::Cannot read DATABASE_VERSION from DatabaseMigration.kt"
+            exit 1
+          fi
+          schema="io.github.guluevruslan.bybb.data.BybbDatabase/${version}.json"
+          if ! grep -qE "^[0-9a-f]{64}[[:space:]]+${schema}$" data/schemas/released-sha256.txt; then
+            echo "::error::Database schema version $version ($schema) is not listed in data/schemas/released-sha256.txt; add its SHA-256 on the day of the release"
+            exit 1
+          fi
+          while IFS= read -r line; do
+            hash=""
+            path=""
+            read -r hash path <<< "$line"
+            actual="$(sha256sum "data/schemas/$path" | cut -d' ' -f1)"
+            if [ "$actual" != "$hash" ]; then
+              echo "::error::Released schema $path does not match its SHA-256 in released-sha256.txt"
+              exit 1
+            fi
+          done < <(grep -vE '^[[:space:]]*(#|$)' data/schemas/released-sha256.txt)
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare upload signing key
+        shell: bash
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in UPLOAD_KEYSTORE_BASE64 UPLOAD_KEYSTORE_PASSWORD UPLOAD_KEY_ALIAS; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing signing secret(s): ${missing[*]}"
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/upload.p12"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$key"
+          {
+            echo "KEYSTORE_FILE=$key"
+            echo "KEYSTORE_PASSWORD=$UPLOAD_KEYSTORE_PASSWORD"
+            echo "KEY_ALIAS=$UPLOAD_KEY_ALIAS"
+            echo "KEY_PASSWORD=$UPLOAD_KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build and test release
+        id: build
+        shell: bash
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.VERSION_CODE }}
+          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
+        run: |
+          set -o pipefail
+          ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:bundleRelease 2>&1 | tee build.log
+
+      - name: Verify signed bundle
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION_CODE: ${{ steps.version.outputs.VERSION_CODE }}
+          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
+        run: |
+          set -euo pipefail
+          aab="app/build/outputs/bundle/release/app-release.aab"
+          output="$(jarsigner -verify "$aab" 2>&1 || true)"
+          if ! grep -q 'jar verified\.' <<< "$output"; then
+            echo "::error::The release bundle is not signed"
+            echo "$output" | head -n 20 | while IFS= read -r line; do
+              line="${line//%/%25}"
+              line="${line//$'\r'/%0D}"
+              line="${line//$'\n'/%0A}"
+              echo "::error::$line"
+            done
+            exit 1
+          fi
+          sha256="$(keytool -printcert -jarfile "$aab" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-F:]+).*$/\1/p' | head -n 1)"
+          if [ -z "$sha256" ]; then
+            echo "::error::Cannot read the certificate SHA-256 of the release bundle"
+            exit 1
+          fi
+          echo "::notice title=Android release::$TAG versionName=$VERSION_NAME versionCode=$VERSION_CODE certificate SHA-256=$sha256"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-release
+          path: |
+            app/build/outputs/bundle/release/app-release.aab
+            app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+
+      - name: Remove signing key
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/upload.p12"
+
+      - name: Report compiler errors and failed tests
+        if: failure()
+        shell: bash
+        run: |
+          {
+            if [ -f app/build/reports/lint-results-debug.txt ]; then
+              grep -F ': Error: ' app/build/reports/lint-results-debug.txt | head -n 20 || true
+            fi
+            if [ -f build.log ]; then
+              grep -E '^(e: |w: .*error)|FAILED|Execution failed|error:|ERROR' build.log || true
+              grep -F -A 25 '* What went wrong:' build.log || true
+            fi
+          } | head -n 100 | while IFS= read -r line; do
+            line="${line//%/%25}"
+            line="${line//$'\r'/%0D}"
+            line="${line//$'\n'/%0A}"
+            echo "::error::$line"
+          done

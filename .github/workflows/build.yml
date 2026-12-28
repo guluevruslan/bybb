@@ -24,6 +24,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Test release version script
+        shell: bash
+        run: bash .github/scripts/release-version-test.sh
+
       - name: Prepare test signing key
         shell: bash
         env:
