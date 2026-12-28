@@ -88,6 +88,8 @@ val uiTestMemoryLimitMb = providers.gradleProperty("uiTestMemoryLimitMb").orElse
 
 tasks.named<Test>("jvmTest") {
     val allowed = uiTestsAllowed
+    // PrivacyTextTest reads the policy document to keep the app text in step with it.
+    inputs.file(rootProject.file("docs/PRIVACY.md"))
     outputs.upToDateWhen { false }
     timeout.set(Duration.ofMinutes(10))
     maxHeapSize = "512m"

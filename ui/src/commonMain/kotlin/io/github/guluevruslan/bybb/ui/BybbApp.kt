@@ -209,6 +209,8 @@ import io.github.guluevruslan.bybb.ui.past.EditPastPage
 import io.github.guluevruslan.bybb.ui.past.PastEditController
 import io.github.guluevruslan.bybb.ui.picker.PickerHost
 import io.github.guluevruslan.bybb.ui.picker.PickerOwner
+import io.github.guluevruslan.bybb.ui.privacy.PRIVACY_URL
+import io.github.guluevruslan.bybb.ui.privacy.PrivacyScreen
 import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
 import io.github.guluevruslan.bybb.ui.program.ProgramPages
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
@@ -1594,6 +1596,7 @@ fun BybbApp(
                             onSupplements = state::openIntakes,
                             onSettings = state::openSettings,
                             onFeedback = state::openFeedback,
+                            onPrivacy = state::openPrivacy,
                             programs = programs,
                             ownExercises = ownExercises,
                             workout = workout,
@@ -1629,6 +1632,18 @@ fun BybbApp(
                                     showMessage(feedbackCopied)
                                 }
                                 true
+                            },
+                        )
+                    }
+
+                    AppScreen.Privacy -> {
+                        PrivacyScreen(
+                            backTitle = originTitle(state.originOf(AppScreen.Privacy)),
+                            onBack = state::back,
+                            onOpenBrowser = {
+                                val opened = feedbackActions.openLink(PRIVACY_URL)
+                                if (!opened) showMessage(feedbackLinkFailed)
+                                opened
                             },
                         )
                     }

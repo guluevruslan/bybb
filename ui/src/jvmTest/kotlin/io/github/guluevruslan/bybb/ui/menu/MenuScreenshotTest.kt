@@ -20,6 +20,7 @@ class MenuScreenshotTest {
             onSupplements = {},
             onSettings = {},
             onFeedback = {},
+            onPrivacy = {},
             workoutsSubtitle = workouts,
             nutritionSubtitle = nutrition,
             supplementsSubtitle = supplements,
