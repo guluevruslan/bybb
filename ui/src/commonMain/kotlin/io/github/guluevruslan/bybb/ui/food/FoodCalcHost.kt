@@ -355,13 +355,14 @@ private fun FoodCalcScreen(
                 ) {
                     InfoHeading(view.formulaTitle, InfoTopic.FORMULA, onInfo)
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        for (row in view.formulaRows) {
+                        view.formulaRows.forEachIndexed { index, row ->
                             RadioRow(
                                 title = row.title,
                                 subtitle = row.subtitle,
                                 selected = row.selected,
                                 enabled = row.enabled,
                                 onClick = { if (row.enabled) onFormula(row.formula) },
+                                divider = index != view.formulaRows.lastIndex,
                             )
                         }
                     }

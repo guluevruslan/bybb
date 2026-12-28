@@ -591,6 +591,7 @@ private fun ScheduleCard(
                         selected = draft.reminder == ReminderChoice.LEAD,
                         onClick = { onSheet(ScheduleSheetState(ScheduleSheet.LEAD)) },
                         divider = false,
+                        chevron = true,
                     )
                     CardLine()
                     RadioRow(
@@ -603,6 +604,7 @@ private fun ScheduleCard(
                         selected = draft.reminder == ReminderChoice.AT,
                         onClick = { onSheet(ScheduleSheetState(ScheduleSheet.AT)) },
                         divider = false,
+                        chevron = true,
                     )
                 }
                 else -> {

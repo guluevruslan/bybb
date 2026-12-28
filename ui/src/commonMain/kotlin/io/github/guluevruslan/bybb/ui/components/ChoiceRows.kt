@@ -24,11 +24,17 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 
-/** A row with a radio circle, a title and an optional subtitle, ended by a divider. */
+/**
+ * A row with a radio circle, a title and an optional subtitle, with an optional
+ * [chevron] at the right. A divider is drawn under the row unless [divider] is
+ * false; set it to false on the last row of a group. [horizontalPadding] insets
+ * the content and the divider from the sides.
+ */
 @Composable
 internal fun RadioRow(
     title: String,
@@ -39,6 +45,8 @@ internal fun RadioRow(
     enabled: Boolean = true,
     color: Int? = null,
     divider: Boolean = true,
+    horizontalPadding: Dp = 0.dp,
+    chevron: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -50,7 +58,7 @@ internal fun RadioRow(
                 .heightIn(min = 60.dp)
                 .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 .semantics { this.selected = selected }
-                .padding(vertical = 6.dp),
+                .padding(horizontal = horizontalPadding, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -101,11 +109,20 @@ internal fun RadioRow(
                         .background(accent),
                 )
             }
+            if (chevron) {
+                BybbIcon(
+                    icon = BybbIconKind.NEXT,
+                    contentDescription = null,
+                    size = 20.dp,
+                    color = colors.text,
+                )
+            }
         }
         if (divider) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
                     .height(1.dp)
                     .background(colors.line),
             )

@@ -1151,12 +1151,13 @@ internal fun RecalcSheetView(
             color = colors.secondaryText,
         )
         Column(modifier = Modifier.fillMaxWidth()) {
-            for (option in view.options) {
+            view.options.forEachIndexed { index, option ->
                 RadioRow(
                     title = option.title,
                     subtitle = option.subtitle,
                     selected = option.selected,
                     onClick = { onSelect(option.choice) },
+                    divider = index != view.options.lastIndex,
                 )
             }
         }

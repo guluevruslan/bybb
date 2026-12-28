@@ -137,6 +137,7 @@ fun SettingsExtendSheet(
                 onClick = {
                     if (draft.extendPreset != null) onDraft(draft.withExtendOwn(""))
                 },
+                divider = false,
             )
         }
         if (draft.extendPreset == null) {
@@ -187,6 +188,7 @@ fun SettingsLockSheet(
                     subtitle = null,
                     selected = option == choice,
                     onClick = { onSelect(option) },
+                    divider = option != AppLockChoice.entries.last(),
                 )
             }
         }
@@ -227,6 +229,7 @@ fun SettingsChoiceSheet(
                     subtitle = null,
                     selected = index == selectedIndex,
                     onClick = { onSelect(index) },
+                    divider = index != options.lastIndex,
                 )
             }
         }

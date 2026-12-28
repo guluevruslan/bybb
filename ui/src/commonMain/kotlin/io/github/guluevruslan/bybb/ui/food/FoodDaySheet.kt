@@ -403,13 +403,14 @@ internal fun FoodDaySheet(
             )
         }
         Column(modifier = Modifier.fillMaxWidth()) {
-            for (row in view.normRows) {
+            view.normRows.forEachIndexed { index, row ->
                 RadioRow(
                     title = row.title,
                     subtitle = row.subtitle,
                     selected = row.selected,
                     color = row.color,
                     onClick = { if (enabled) onNorm(row) },
+                    divider = index != view.normRows.lastIndex,
                 )
             }
         }
