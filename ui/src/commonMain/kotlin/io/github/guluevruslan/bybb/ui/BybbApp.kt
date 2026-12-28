@@ -13,7 +13,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,8 +58,6 @@ import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.NotificationGroup
 import io.github.guluevruslan.bybb.core.settings.NotificationKind
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
-import io.github.guluevruslan.bybb.core.workout.ActivityTimer
-import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
@@ -183,7 +180,6 @@ import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
-import io.github.guluevruslan.bybb.ui.history.historyState
 import io.github.guluevruslan.bybb.ui.intake.IntakeCalendarHost
 import io.github.guluevruslan.bybb.ui.intake.IntakeHost
 import io.github.guluevruslan.bybb.ui.intake.IntakePage
@@ -227,7 +223,6 @@ import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.RepeatWorkoutSheet
 import io.github.guluevruslan.bybb.ui.workout.WorkoutPage
 import io.github.guluevruslan.bybb.ui.workout.toItemDraft
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -282,7 +277,6 @@ fun BybbApp(
     exactAlarmsAllowed: Boolean = true,
     onExactAlarmSettings: () -> Unit = {},
     now: () -> Instant,
-    onTimerGoal: () -> Unit = {},
     onKeepScreenOn: (Boolean) -> Unit = {},
     askNotifications: Boolean = false,
     onNotificationsAnswer: (Boolean) -> Unit = {},
@@ -635,32 +629,6 @@ fun BybbApp(
             val day = openIntakesDay ?: return@LaunchedEffect
             state.openIntakes(day)
             currentOnOpenIntakesHandled()
-        }
-
-        val activeTimers = currentWorkout?.items.orEmpty().mapNotNull { item ->
-            item.timer?.let { item.id to it }
-        }
-        for ((timerItemId, timer) in activeTimers) {
-            key(timerItemId, timer) {
-                TimerGoalEffect(timer = timer, now = now, onTimerGoal = onTimerGoal)
-            }
-        }
-
-        val activeActivityGoals = currentWorkout?.items.orEmpty().mapNotNull { item ->
-            val planned = item.plannedMinutes ?: return@mapNotNull null
-            val timer = item.activity
-            if (!timer.isRunning) return@mapNotNull null
-            Triple(item.id, timer, planned)
-        }
-        for ((activityItemId, timer, planned) in activeActivityGoals) {
-            key("activity", activityItemId, timer, planned) {
-                ActivityGoalEffect(
-                    timer = timer,
-                    plannedSeconds = planned * 60,
-                    now = now,
-                    onTimerGoal = onTimerGoal,
-                )
-            }
         }
 
         val notesState = remember(exerciseNotes) { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -1729,16 +1697,13 @@ fun BybbApp(
                     AppScreen.History -> {
                         val currentMonth = YearMonth.of(today)
                         val shownMonth = state.historyMonth ?: currentMonth
-                        val historyScreenState = historyState(
+                        HistoryScreen(
                             history = historyFlowState.value?.filterNot { it.id in deletedWorkouts },
                             month = shownMonth,
                             today = today,
+                            backTitle = originTitle(state.originOf(AppScreen.History)),
                             programs = programList.orEmpty(),
                             selectedDay = state.historyDay,
-                        )
-                        HistoryScreen(
-                            state = historyScreenState,
-                            backTitle = originTitle(state.originOf(AppScreen.History)),
                             onBack = state::back,
                             onPrevious = {
                                 state.changeHistoryMonth(shownMonth.previous(), currentMonth)
@@ -2550,28 +2515,6 @@ fun BybbApp(
     }
 }
 
-@Composable
-private fun TimerGoalEffect(
-    timer: SetTimer,
-    now: () -> Instant,
-    onTimerGoal: () -> Unit,
-) {
-    val currentOnGoal by rememberUpdatedState(onTimerGoal)
-    LaunchedEffect(timer) {
-        val first = now()
-        val goalAt = timer.goalAt
-        if (first > goalAt) return@LaunchedEffect
-        while (true) {
-            val time = now()
-            if (time >= goalAt) {
-                if (time - goalAt <= 3.seconds) currentOnGoal()
-                return@LaunchedEffect
-            }
-            withFrameNanos { }
-        }
-    }
-}
-
 /** The title of the screen below a page, shown as its back label. */
 @Composable
 internal fun originTitle(origin: AppScreen): String = when (origin) {
@@ -2586,33 +2529,6 @@ internal fun originTitle(origin: AppScreen): String = when (origin) {
     AppScreen.Body -> stringResource(Res.string.body_title)
     AppScreen.Intakes -> stringResource(Res.string.menu_supplements)
     else -> stringResource(Res.string.title_workouts)
-}
-
-@Composable
-private fun ActivityGoalEffect(
-    timer: ActivityTimer,
-    plannedSeconds: Int,
-    now: () -> Instant,
-    onTimerGoal: () -> Unit,
-) {
-    val currentOnGoal by rememberUpdatedState(onTimerGoal)
-    LaunchedEffect(timer, plannedSeconds) {
-        val since = timer.runningSince ?: return@LaunchedEffect
-        if (plannedSeconds <= 0) return@LaunchedEffect
-        if (timer.accumulatedSeconds >= plannedSeconds) return@LaunchedEffect
-        val remaining = plannedSeconds - timer.accumulatedSeconds
-        val goalAt = since + remaining.seconds
-        val first = now()
-        if (first > goalAt) return@LaunchedEffect
-        while (true) {
-            val time = now()
-            if (time >= goalAt) {
-                if (time - goalAt <= 3.seconds) currentOnGoal()
-                return@LaunchedEffect
-            }
-            withFrameNanos { }
-        }
-    }
 }
 
 @Composable

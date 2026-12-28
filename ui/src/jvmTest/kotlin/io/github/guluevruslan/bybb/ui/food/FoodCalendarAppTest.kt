@@ -151,11 +151,9 @@ class FoodCalendarAppTest {
             BybbTheme(dark = false) {
                 val controller = rememberCalendarKind(food.source) { messages += it }
                 HistoryScreen(
-                    state = historyState(
-                        history = emptyList(),
-                        month = YearMonth.of(today),
-                        today = today,
-                    ),
+                    history = emptyList(),
+                    month = YearMonth.of(today),
+                    today = today,
                     backTitle = "Тренировки",
                     onBack = {},
                     onPrevious = {},

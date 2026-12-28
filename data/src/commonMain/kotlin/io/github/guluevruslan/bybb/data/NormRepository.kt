@@ -7,8 +7,11 @@ import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.defaultMealKind
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -20,6 +23,7 @@ internal object FoodSettingKeys {
 
 class NormRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { Uuid.random().toString() },
     private val today: () -> LocalDate = {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -44,6 +48,7 @@ class NormRepository(
             snapshot.norms.mapNotNull { entity -> entity.toNorm(byNorm[entity.id].orEmpty()) }
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     val mealLists: Flow<List<MealList>> = mealListInvalidations
         .map {
@@ -52,6 +57,7 @@ class NormRepository(
             snapshot.lists.mapNotNull { entity -> entity.toMealList(byList[entity.id].orEmpty()) }
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /** Null until the first setup chooses how to keep the diary; afterwards only the mark. */
     val mode: Flow<FoodMode?> = settingDao.all()
@@ -60,10 +66,12 @@ class NormRepository(
             FoodMode.entries.firstOrNull { it.name == raw }
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     val plainMeals: Flow<List<String>> = normDao.mealItemsFlow(PLAIN_MEAL_LIST_ID)
         .map { items -> items.map { it.name } }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * Inserts or updates a norm. When [daysGiven] is true the norm gets a new taken

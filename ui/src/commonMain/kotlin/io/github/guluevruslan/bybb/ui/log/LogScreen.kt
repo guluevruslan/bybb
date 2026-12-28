@@ -37,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -110,6 +109,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.past_warm_up_edit_desc
 import io.github.guluevruslan.bybb.ui.generated.resources.unit_meters
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.BybbTypography
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
@@ -423,7 +423,6 @@ private fun rememberRestNow(rest: RestTimer, now: () -> Instant): MutableState<I
     LaunchedEffect(rest.endsAt) {
         val endsAt = rest.endsAt ?: return@LaunchedEffect
         while (true) {
-            withFrameNanos { }
             val time = now()
             val previous = current.value
             val secondChanged =
@@ -432,6 +431,10 @@ private fun rememberRestNow(rest: RestTimer, now: () -> Instant): MutableState<I
                 current.value = time
             }
             if (!rest.isRunning(time)) break
+            val leftMs = (endsAt - time).inWholeMilliseconds
+            if (leftMs <= 0L) break
+            val remainder = leftMs % 1000L
+            delayThenFrame(if (remainder == 0L) 1000L else remainder)
         }
     }
     return current
@@ -442,13 +445,23 @@ private fun rememberTimerNow(timer: SetTimer?, now: () -> Instant): MutableState
     val current = remember(timer) { mutableStateOf(now()) }
     LaunchedEffect(timer) {
         if (timer == null) return@LaunchedEffect
+        val countsFrom = timer.countsFrom
         while (true) {
-            withFrameNanos { }
             val time = now()
             val previous = current.value
             if (timerShownChanged(timer, previous, time)) {
                 current.value = time
             }
+            val delayMs = if (time < countsFrom) {
+                val leftMs = (countsFrom - time).inWholeMilliseconds
+                val remainder = leftMs % 1000L
+                if (remainder == 0L) 1000L else remainder
+            } else {
+                val elapsedMs = (time - countsFrom).inWholeMilliseconds.coerceAtLeast(0)
+                val remainder = elapsedMs % 1000L
+                if (remainder == 0L) 1000L else 1000L - remainder
+            }
+            delayThenFrame(delayMs)
         }
     }
     return current

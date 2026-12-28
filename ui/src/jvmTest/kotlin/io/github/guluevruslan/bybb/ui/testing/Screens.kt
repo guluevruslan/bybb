@@ -6,7 +6,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.InternalCoroutinesApi
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -14,14 +18,17 @@ import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.util.Collections
 import java.util.Locale
+import java.util.PriorityQueue
 import java.util.WeakHashMap
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertTrue
 
 const val FRAME_NANO = 1_000_000_000L
+private const val FRAME_VIRTUAL_MILLIS = 1_000L
 
 private val lastFrames = WeakHashMap<ImageComposeScene, Image>()
+private val sceneDispatchers = WeakHashMap<ImageComposeScene, TestThreadDispatcher>()
 private val closedScenes: MutableSet<ImageComposeScene> =
     Collections.newSetFromMap(WeakHashMap<ImageComposeScene, Boolean>())
 
@@ -37,6 +44,7 @@ fun ImageComposeScene.frame(nanoTime: Long = 0): Image {
         "frame must be called on the AWT event thread"
     }
     check(this !in closedScenes) { "frame called on a closed scene" }
+    sceneDispatchers[this]?.advanceTime(FRAME_VIRTUAL_MILLIS)
     val image = this.render(nanoTime)
     lastFrames.put(this, image)?.close()
     return image
@@ -49,18 +57,81 @@ fun ImageComposeScene.closeFrames() {
     }
     if (!closedScenes.add(this)) return
     lastFrames.remove(this)?.close()
+    sceneDispatchers.remove(this)
     close()
 }
 
-// Compose keeps its own task queue and runs it in the next render,
-// and the tests use no real delays.
-class TestThreadDispatcher : CoroutineDispatcher() {
+// Compose keeps its own task queue and runs it in the next render. Delays use
+// virtual time that advances once a second with each frame, so a loop waiting
+// for the next second wakes without real waiting.
+@OptIn(InternalCoroutinesApi::class)
+class TestThreadDispatcher : CoroutineDispatcher(), Delay {
     private val owner = Thread.currentThread()
+    private var virtualTime = 0L
+    private var nextId = 0L
+    private val timers = PriorityQueue<Timer>()
 
     override fun isDispatchNeeded(context: CoroutineContext): Boolean =
         Thread.currentThread() !== owner
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
+    }
+
+    override fun scheduleResumeAfterDelay(
+        timeMillis: Long,
+        continuation: CancellableContinuation<Unit>,
+    ) {
+        val timer = schedule(timeMillis) {
+            continuation.resumeWith(Result.success(Unit))
+        }
+        continuation.invokeOnCancellation { timer.dispose() }
+    }
+
+    override fun invokeOnTimeout(
+        timeMillis: Long,
+        block: Runnable,
+        context: CoroutineContext,
+    ): DisposableHandle = schedule(timeMillis, block)
+
+    fun advanceTime(millis: Long) {
+        check(SwingUtilities.isEventDispatchThread()) {
+            "virtual time must advance on the AWT event thread"
+        }
+        val target = virtualTime + millis
+        while (true) {
+            val timer = timers.peek() ?: break
+            if (timer.disposed) {
+                timers.poll()
+                continue
+            }
+            if (timer.dueAt > target) break
+            timers.poll()
+            virtualTime = timer.dueAt
+            timer.block.run()
+        }
+        virtualTime = target
+    }
+
+    private fun schedule(timeMillis: Long, block: Runnable): Timer {
+        val timer = Timer(virtualTime + timeMillis.coerceAtLeast(0L), nextId++, block)
+        timers.add(timer)
+        return timer
+    }
+
+    private class Timer(
+        val dueAt: Long,
+        val id: Long,
+        val block: Runnable,
+    ) : DisposableHandle, Comparable<Timer> {
+        var disposed = false
+            private set
+
+        override fun dispose() {
+            disposed = true
+        }
+
+        override fun compareTo(other: Timer): Int =
+            compareValuesBy(this, other, { it.dueAt }, { it.id })
     }
 }
 
@@ -92,13 +163,16 @@ fun testScene(
     }
     // See StringPreload.ensure: an uncached string inside a LaunchedEffect deadlocks the scene.
     StringPreload.ensure()
-    return ImageComposeScene(
+    val dispatcher = TestThreadDispatcher()
+    val scene = ImageComposeScene(
         width = width,
         height = height,
         density = density,
-        coroutineContext = TestThreadDispatcher(),
+        coroutineContext = dispatcher,
         content = content,
     )
+    sceneDispatchers[scene] = dispatcher
+    return scene
 }
 
 private val RuLocale = Locale.forLanguageTag("ru")

@@ -11,8 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import kotlin.time.Instant
-import kotlinx.coroutines.delay
 
 /** The workout clock: elapsed time from [startedAt], updated every second. */
 @Composable
@@ -31,7 +31,7 @@ internal fun WorkoutClock(
             val current = now()
             seconds = elapsedSeconds(startedAt, current)
             val elapsedMs = (current - startedAt).inWholeMilliseconds.coerceAtLeast(0)
-            delay(1000L - elapsedMs % 1000L)
+            delayThenFrame(1000L - elapsedMs % 1000L)
         }
     }
     Text(

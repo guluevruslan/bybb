@@ -128,13 +128,11 @@ class HistoryScreenTest {
         onCalendarKind: (CalendarKind) -> Unit = {},
     ) {
         HistoryScreen(
-            state = historyState(
-                history = history,
-                month = month,
-                today = today,
-                programs = programs,
-                selectedDay = selectedDay,
-            ),
+            history = history,
+            month = month,
+            today = today,
+            programs = programs,
+            selectedDay = selectedDay,
             backTitle = backTitle,
             onBack = onBack,
             onPrevious = onPrevious,
@@ -1292,13 +1290,11 @@ class HistoryScreenTest {
             var skipped by remember { mutableStateOf(emptySet<LocalDate>()) }
             BybbTheme(dark = false) {
                 HistoryScreen(
-                    state = historyState(
-                        history = emptyList(),
-                        month = YearMonth(2026, 12),
-                        today = today,
-                        programs = listOf(
-                            program("p1", "Верх тела", blue, schedule, skippedDays = skipped),
-                        ),
+                    history = emptyList(),
+                    month = YearMonth(2026, 12),
+                    today = today,
+                    programs = listOf(
+                        program("p1", "Верх тела", blue, schedule, skippedDays = skipped),
                     ),
                     backTitle = "Тренировки",
                     onBack = {},
@@ -1354,23 +1350,21 @@ class HistoryScreenTest {
         val scene = testScene(width = 390, height = 844) {
             BybbTheme(dark = false) {
                 HistoryScreen(
-                    state = historyState(
-                        history = emptyList(),
-                        month = YearMonth(2026, 12),
-                        today = today,
-                        programs = listOf(
-                            program(
-                                "p1",
-                                "Спина",
-                                blue,
-                                weekly(DayOfWeek.THURSDAY, time = LocalTime(10, 0)),
-                            ),
-                            program(
-                                "p2",
-                                "Ноги",
-                                red,
-                                weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 0)),
-                            ),
+                    history = emptyList(),
+                    month = YearMonth(2026, 12),
+                    today = today,
+                    programs = listOf(
+                        program(
+                            "p1",
+                            "Спина",
+                            blue,
+                            weekly(DayOfWeek.THURSDAY, time = LocalTime(10, 0)),
+                        ),
+                        program(
+                            "p2",
+                            "Ноги",
+                            red,
+                            weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 0)),
                         ),
                     ),
                     backTitle = "Тренировки",

@@ -10,8 +10,11 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -42,18 +45,23 @@ internal object SettingKeys {
     const val MIGRATION_COPY_DAYS = "migration_copy_days"
 }
 
-class SettingRepository(database: BybbDatabase) {
+class SettingRepository(
+    database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
     private val settingDao = database.settingDao()
     private val deviceSettingDao = database.deviceSettingDao()
 
     val notificationsAsked: Flow<Boolean> = deviceSettingDao.all()
         .map { rows -> rows.any { it.key == SettingKeys.NOTIFICATIONS_ASKED && it.value == "1" } }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /** The chosen calendar name, or null before a choice. */
     val calendarKind: Flow<String?> = deviceSettingDao.all()
         .map { rows -> rows.firstOrNull { it.key == SettingKeys.CALENDAR_KIND }?.value }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * All application settings as one flow. A missing, broken or out-of-range
@@ -72,6 +80,7 @@ class SettingRepository(database: BybbDatabase) {
             )
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * Notification settings; the group switches are off by default, the kinds are on,
@@ -80,6 +89,7 @@ class SettingRepository(database: BybbDatabase) {
     val notifications: Flow<NotificationSettings> = settingDao.all()
         .map { rows -> notificationSettingsOf(rows.associate { it.key to it.value }) }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * Effective intake reminder settings: the group switch and each kind are combined.
@@ -87,6 +97,7 @@ class SettingRepository(database: BybbDatabase) {
     val intakeReminders: Flow<IntakeReminderSettings> = notifications
         .map { it.intakeReminders }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     suspend fun setRestSeconds(seconds: Int) {
         require(seconds in AppSettings.MIN_REST_SECONDS..AppSettings.MAX_REST_SECONDS) {

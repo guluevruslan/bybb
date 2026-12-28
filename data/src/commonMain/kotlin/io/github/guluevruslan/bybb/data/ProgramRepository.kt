@@ -4,8 +4,11 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
@@ -46,6 +49,7 @@ data class NewProgram(
 
 class ProgramRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { Uuid.random().toString() },
 ) {
     private val programDao = database.programDao()
@@ -61,9 +65,13 @@ class ProgramRepository(
     val programs: Flow<List<Program>> = invalidations
         .map { programDao.snapshot().toPrograms() }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     fun program(id: String): Flow<Program?> =
-        programs.map { list -> list.firstOrNull { it.id == id } }.distinctUntilChanged()
+        programs
+            .map { list -> list.firstOrNull { it.id == id } }
+            .distinctUntilChanged()
+            .flowOn(dispatcher)
 
     suspend fun create(new: NewProgram): String {
         val name = cleanName(new.name)

@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +80,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.plan_done_paused
 import io.github.guluevruslan.bybb.ui.generated.resources.plan_done_running
 import io.github.guluevruslan.bybb.ui.generated.resources.plan_minutes
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
 import io.github.guluevruslan.bybb.ui.workout.setText
 import kotlin.time.Instant
@@ -224,9 +224,8 @@ fun ActivityScreen(
 private fun rememberActivityNow(timer: ActivityTimer, now: () -> Instant): MutableState<Instant> {
     val current = remember(timer) { mutableStateOf(now()) }
     LaunchedEffect(timer) {
-        if (!timer.isRunning) return@LaunchedEffect
+        val since = timer.runningSince ?: return@LaunchedEffect
         while (true) {
-            withFrameNanos { }
             val time = now()
             val previous = current.value
             if (
@@ -234,6 +233,8 @@ private fun rememberActivityNow(timer: ActivityTimer, now: () -> Instant): Mutab
             ) {
                 current.value = time
             }
+            val elapsedMs = (time - since).inWholeMilliseconds.coerceAtLeast(0)
+            delayThenFrame(1000L - elapsedMs % 1000L)
         }
     }
     return current

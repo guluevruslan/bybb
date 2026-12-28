@@ -10,8 +10,11 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.body.isValidBirthDate
 import io.github.guluevruslan.bybb.core.body.isValidHeight
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -25,6 +28,7 @@ private object BodySettingKeys {
 
 class BodyRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val today: () -> LocalDate = {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     },
@@ -49,6 +53,7 @@ class BodyRepository(
             }.sortedWith(compareByDescending<BodyRecord> { it.day }.thenBy { it.metric.ordinal })
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * Saved values of [day]. Replaces the values of the same metric and day,
@@ -81,6 +86,7 @@ class BodyRepository(
     val profile: Flow<BodyProfile> = settingDao.all()
         .map { rows -> toProfile(rows.associate { it.key to it.value }) }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     suspend fun setSex(sex: Sex?) {
         if (sex == null) {

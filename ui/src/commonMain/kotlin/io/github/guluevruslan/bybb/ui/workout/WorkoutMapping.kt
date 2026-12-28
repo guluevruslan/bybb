@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.format.WeightUnit
@@ -33,10 +32,12 @@ import io.github.guluevruslan.bybb.ui.activity.activityLogged
 import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.stepFields
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -152,12 +153,16 @@ private fun rememberCountedActivities(
             val time = now()
             val next = countedAt(time)
             if (next != counted) counted = next
-            val waiting = entries.any { entry ->
+            val waiting = entries.filter { entry ->
                 val timer = entry.item.activity
                 timer.isRunning && activityElapsedSeconds(timer, time) < 1
             }
-            if (!waiting) break
-            withFrameNanos { }
+            if (waiting.isEmpty()) break
+            val wakeAt = waiting.minOf { entry ->
+                val since = entry.item.activity.runningSince ?: return@minOf time
+                since + 1.seconds
+            }
+            delayThenFrame((wakeAt - time).inWholeMilliseconds.coerceAtLeast(1L))
         }
     }
     return counted
@@ -181,8 +186,10 @@ private fun rememberCountedTimers(
             val time = now()
             val next = countedAt(time)
             if (next != counted) counted = next
-            if (timers.all { (_, timer) -> timer.elapsedSeconds(time) >= 1 }) break
-            withFrameNanos { }
+            val waiting = timers.filter { (_, timer) -> timer.elapsedSeconds(time) < 1 }
+            if (waiting.isEmpty()) break
+            val wakeAt = waiting.minOf { (_, timer) -> timer.countsFrom + 1.seconds }
+            delayThenFrame((wakeAt - time).inWholeMilliseconds.coerceAtLeast(1L))
         }
     }
     return counted
