@@ -609,7 +609,7 @@ class DatabaseTest {
             dao.insertItem(ProgramItemEntity("i3", "p1", "e3", position = 2))
             assertEquals(listOf("i1", "i2", "i3"), dao.itemIds("p1"))
 
-            dao.reorderItems("p1", listOf("i3", "i1", "i2"))
+            dao.reorderItems("p1", listOf("i3", "i1", "i2"), nowMillis = 1)
 
             assertEquals(listOf("i3", "i1", "i2"), dao.itemIds("p1"))
             val items = dao.items("p1").first()
@@ -694,9 +694,9 @@ class DatabaseTest {
             dao.insertItem(ProgramItemEntity("i2", "p1", "e2", position = 1))
             dao.insertItem(ProgramItemEntity("other", "p2", "e3", position = 0))
 
-            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1")) }
-            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1", "other")) }
-            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1", "i1")) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1"), nowMillis = 1) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1", "other"), nowMillis = 1) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1", "i1"), nowMillis = 1) }
             assertEquals(listOf("i1", "i2"), dao.itemIds("p1"))
             assertEquals(listOf(0, 1), dao.items("p1").first().map { it.position })
         } finally {

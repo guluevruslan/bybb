@@ -6,23 +6,43 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.data.backup.BackupFiles
 
 /** The current version of [BybbDatabase]. */
-internal const val DATABASE_VERSION = 2
+internal const val DATABASE_VERSION = 3
 
 /** Adds the advance reminder lead time to an intake item. */
 internal object Migration1To2 : Migration(1, 2) {
     override suspend fun migrate(connection: SQLiteConnection) {
         connection.execute("ALTER TABLE intake_item ADD COLUMN remind_before_minutes INTEGER")
-        val check = connection.prepare("PRAGMA foreign_key_check")
-        try {
-            if (check.step()) {
-                val table = check.getText(0)
-                throw IllegalStateException(
-                    "Foreign key check failed after migration 1 -> 2 in table $table",
-                )
-            }
-        } finally {
-            check.close()
+        connection.checkForeignKeys("1 -> 2")
+    }
+}
+
+/**
+ * Adds the time of the last change to the records a person can share. The time of
+ * earlier changes is not known, so it stays null in the rows stored before.
+ */
+internal object Migration2To3 : Migration(2, 3) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execute("ALTER TABLE exercise ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE program ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE workout ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE body_record ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE food_product ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE food_dish ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE food_norm ADD COLUMN updated_at INTEGER")
+        connection.execute("ALTER TABLE meal_list ADD COLUMN updated_at INTEGER")
+        connection.checkForeignKeys("2 -> 3")
+    }
+}
+
+private fun SQLiteConnection.checkForeignKeys(migration: String) {
+    val check = prepare("PRAGMA foreign_key_check")
+    try {
+        if (check.step()) {
+            val table = check.getText(0)
+            throw IllegalStateException("Foreign key check failed after migration $migration in table $table")
         }
+    } finally {
+        check.close()
     }
 }
 

@@ -40,6 +40,7 @@ data class ExerciseEntity(
     val figure: String? = null,
     val color: Int? = null,
     val archived: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 ) {
     val section: CatalogSection
         get() = enumOrNull<CatalogSection>(sectionText) ?: CatalogSection.EXERCISE
@@ -73,6 +74,7 @@ data class ProgramEntity(
     @ColumnInfo(name = "reminder_at_minutes") val reminderAtMinutes: Int? = null,
     @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
     val figure: String? = null,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 ) {
     /** An unknown stored repeat kind reads as no repeat, so the program has no schedule. */
     val repeatKind: RepeatKind?
@@ -185,6 +187,7 @@ data class WorkoutEntity(
     @ColumnInfo(name = "rest_ends_at") val restEndsAt: Long? = null,
     val note: String = "",
     @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 )
 
 @Entity(
@@ -258,4 +261,5 @@ data class BodyRecordEntity(
     val metric: String,
     val day: Int,
     val value: Int,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 )

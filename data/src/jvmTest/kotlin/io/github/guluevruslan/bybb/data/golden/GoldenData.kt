@@ -48,6 +48,7 @@ import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.DishPart
+import io.github.guluevruslan.bybb.data.ExerciseEntity
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.FoodRepository
@@ -80,6 +81,7 @@ internal object GoldenData {
     const val PASSWORD = "золотой й 1"
 
     const val CREATED_AT = 1_771_372_800_000L
+    private val createdAt = { Instant.fromEpochMilliseconds(CREATED_AT) }
 
     val DAY_1: LocalDate = LocalDate(2026, 2, 16)
     val DAY_2: LocalDate = LocalDate(2026, 2, 17)
@@ -96,7 +98,7 @@ internal object GoldenData {
      */
     suspend fun insertGolden(db: BybbDatabase) {
         val exerciseIds = Ids("g")
-        val exercises = ExerciseRepository(db, newId = { exerciseIds.next() })
+        val exercises = ExerciseRepository(db, now = createdAt, newId = { exerciseIds.next() })
         val ownPress = exercises.create(
             NewExercise(
                 name = "Своё жимовое",
@@ -119,7 +121,7 @@ internal object GoldenData {
         )
 
         val programIds = Ids("p")
-        val programs = ProgramRepository(db, newId = { programIds.next() })
+        val programs = ProgramRepository(db, now = createdAt, newId = { programIds.next() })
         val p1 = programs.create(
             NewProgram(
                 name = "Утренняя программа",
@@ -272,7 +274,7 @@ internal object GoldenData {
             now = { CREATED_AT },
             today = { TODAY },
         )
-        val norms = NormRepository(db, today = { TODAY })
+        val norms = NormRepository(db, today = { TODAY }, now = createdAt)
 
         norms.setPlainMeals(listOf("Завтрак", "Обед", "Ужин", "Перекус"))
         norms.saveMealList(
@@ -472,7 +474,7 @@ internal object GoldenData {
         settings.setCalendarKind("INTAKES")
         settings.setNotificationPermissionRequested()
 
-        val body = BodyRepository(db, today = { TODAY })
+        val body = BodyRepository(db, today = { TODAY }, now = createdAt)
         body.setSex(Sex.MALE)
         body.setBirthDate(LocalDate(2000, 1, 1))
         body.setHeight(1800)
@@ -684,6 +686,23 @@ internal object GoldenData {
                 ),
             )
         }
+    }
+
+    /**
+     * The data of version 2, where every shared record has the time of its change, plus
+     * an exercise without that time, like a row stored before version 3.
+     */
+    suspend fun insertGoldenV3(db: BybbDatabase) {
+        insertGoldenV2(db)
+        db.exerciseDao().insert(
+            ExerciseEntity(
+                id = "own:g9",
+                name = "Before version 3",
+                sectionText = CatalogSection.EXERCISE.name,
+                muscleGroupText = MuscleGroup.BACK.name,
+                kindText = SetKind.REPS.name,
+            ),
+        )
     }
 
     /** Different rows of a live database before a golden backup is restored into it. */

@@ -27,6 +27,11 @@ class DatabaseMigrationTest {
         "v2/database.db",
     )
 
+    private val goldenCurrent = File(
+        System.getProperty("bybb.goldenDir") ?: "src/jvmTest/resources/golden",
+        "v$DATABASE_VERSION/database.db",
+    )
+
     private fun tempDir(): File = Files.createTempDirectory("bybb-migration-test").toFile()
 
     private fun copyGoldenV1(folder: File): File {
@@ -96,12 +101,12 @@ class DatabaseMigrationTest {
             val original = goldenV1.readBytes()
             val db = openDatabaseFile(file.absolutePath)
             try {
-                assertEquals(2L, userVersion(db))
-                val copy = File(dir, "bybb-before-v2.db")
+                assertEquals(DATABASE_VERSION.toLong(), userVersion(db))
+                val copy = File(dir, "bybb-before-v$DATABASE_VERSION.db")
                 assertTrue(copy.isFile, "The copy before migration was not made")
                 assertContentEquals(original, copy.readBytes())
                 assertEquals(1L, fileUserVersion(copy))
-                assertFalse(File(dir, "bybb-before-v2.db.tmp").exists())
+                assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db.tmp").exists())
             } finally {
                 db.close()
             }
@@ -129,8 +134,8 @@ class DatabaseMigrationTest {
                     file.absolutePath,
                     JcaBackupFiles(dir),
                 )
-                val copy = File(dir, "bybb-before-v2.db")
-                val copyWal = File(dir, "bybb-before-v2.db-wal")
+                val copy = File(dir, "bybb-before-v$DATABASE_VERSION.db")
+                val copyWal = File(dir, "bybb-before-v$DATABASE_VERSION.db-wal")
                 assertContentEquals(original, copy.readBytes())
                 assertTrue(copyWal.isFile, "The WAL file was not copied")
                 assertContentEquals(wal.readBytes(), copyWal.readBytes())
@@ -170,8 +175,8 @@ class DatabaseMigrationTest {
 
                 assertContentEquals(databaseBefore, leftover.readBytes())
                 assertContentEquals(walBefore, leftoverWal.readBytes())
-                val copy = File(leftoverDir, "bybb-before-v2.db")
-                val copyWal = File(leftoverDir, "bybb-before-v2.db-wal")
+                val copy = File(leftoverDir, "bybb-before-v$DATABASE_VERSION.db")
+                val copyWal = File(leftoverDir, "bybb-before-v$DATABASE_VERSION.db-wal")
                 assertContentEquals(databaseBefore, copy.readBytes())
                 assertTrue(copyWal.isFile, "The leftover WAL was not copied")
                 assertContentEquals(walBefore, copyWal.readBytes())
@@ -222,7 +227,7 @@ class DatabaseMigrationTest {
         val copyDir = tempDir()
         try {
             val file = File(dir, "database.db")
-            goldenV2.copyTo(file, overwrite = true)
+            goldenCurrent.copyTo(file, overwrite = true)
             val connection = BundledSQLiteDriver().open(file.absolutePath)
             try {
                 connection.exec("PRAGMA journal_mode = WAL")
@@ -242,7 +247,7 @@ class DatabaseMigrationTest {
             val counting = CountingFiles(JcaBackupFiles(copyDir))
             copyDatabaseBeforeMigration(File(copyDir, "database.db").absolutePath, counting)
             assertEquals(0, counting.copies)
-            assertFalse(File(copyDir, "bybb-before-v2.db").exists())
+            assertFalse(File(copyDir, "bybb-before-v$DATABASE_VERSION.db").exists())
         } finally {
             dir.deleteRecursively()
             copyDir.deleteRecursively()
@@ -256,16 +261,16 @@ class DatabaseMigrationTest {
             val fresh = File(dir, "fresh.db")
             val db = openDatabaseFile(fresh.absolutePath)
             db.close()
-            assertFalse(File(dir, "bybb-before-v2.db").exists())
+            assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db").exists())
             val reopened = openDatabaseFile(fresh.absolutePath)
             reopened.close()
-            assertFalse(File(dir, "bybb-before-v2.db").exists())
+            assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db").exists())
 
             val snapshot = copyGoldenV1(dir)
             val snapshotDb = openSnapshotFile(snapshot.absolutePath)
             try {
-                assertEquals(2L, userVersion(snapshotDb))
-                assertFalse(File(dir, "bybb-before-v2.db").exists())
+                assertEquals(DATABASE_VERSION.toLong(), userVersion(snapshotDb))
+                assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db").exists())
             } finally {
                 snapshotDb.close()
             }
@@ -280,7 +285,7 @@ class DatabaseMigrationTest {
         try {
             val file = copyGoldenV1(dir)
             val original = goldenV1.readBytes()
-            val oldCopy = File(dir, "bybb-before-v2.db").apply { writeBytes("old copy".toByteArray()) }
+            val oldCopy = File(dir, "bybb-before-v$DATABASE_VERSION.db").apply { writeBytes("old copy".toByteArray()) }
             val failing = FailingCopyFiles(JcaBackupFiles(dir))
             assertFailsWith<IllegalStateException> {
                 openDatabaseFile(file.absolutePath, failing)
@@ -288,7 +293,7 @@ class DatabaseMigrationTest {
             assertEquals(1L, fileUserVersion(file))
             assertContentEquals(original, file.readBytes())
             assertContentEquals("old copy".toByteArray(), oldCopy.readBytes())
-            assertFalse(File(dir, "bybb-before-v2.db.tmp").exists())
+            assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db.tmp").exists())
         } finally {
             dir.deleteRecursively()
         }
@@ -300,7 +305,7 @@ class DatabaseMigrationTest {
         try {
             val file = copyGoldenV1(dir)
             val original = goldenV1.readBytes()
-            val oldCopy = File(dir, "bybb-before-v2.db").apply { writeBytes("old copy".toByteArray()) }
+            val oldCopy = File(dir, "bybb-before-v$DATABASE_VERSION.db").apply { writeBytes("old copy".toByteArray()) }
             val db = openDatabaseFile(file.absolutePath)
             try {
                 assertContentEquals(original, oldCopy.readBytes())
@@ -319,7 +324,7 @@ class DatabaseMigrationTest {
         try {
             val file = copyGoldenV1(dir)
             val original = goldenV1.readBytes()
-            val oldCopy = File(dir, "bybb-before-v2.db").apply { writeBytes("old copy".toByteArray()) }
+            val oldCopy = File(dir, "bybb-before-v$DATABASE_VERSION.db").apply { writeBytes("old copy".toByteArray()) }
             val failing = MidCopyFailingFiles(JcaBackupFiles(dir), failWrites = 0)
             assertFailsWith<IllegalStateException> {
                 openDatabaseFile(file.absolutePath, failing)
@@ -327,13 +332,13 @@ class DatabaseMigrationTest {
             assertEquals(1L, fileUserVersion(file))
             assertContentEquals(original, file.readBytes())
             assertContentEquals("old copy".toByteArray(), oldCopy.readBytes())
-            assertFalse(File(dir, "bybb-before-v2.db.tmp").exists())
-            assertFalse(File(dir, "bybb-before-v2.db.tmp-wal").exists())
+            assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db.tmp").exists())
+            assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db.tmp-wal").exists())
 
             // The repeated opening copies again and migrates.
             val db = openDatabaseFile(file.absolutePath)
             try {
-                assertEquals(2L, userVersion(db))
+                assertEquals(DATABASE_VERSION.toLong(), userVersion(db))
                 assertContentEquals(original, oldCopy.readBytes())
             } finally {
                 db.close()
@@ -365,19 +370,19 @@ class DatabaseMigrationTest {
                     db.close()
                 }
             }
-            assertTrue(File(dir, "bybb-before-v2.db").isFile, "The copy before migration was not made")
-            assertContentEquals(broken, File(dir, "bybb-before-v2.db").readBytes())
+            assertTrue(File(dir, "bybb-before-v$DATABASE_VERSION.db").isFile, "The copy before migration was not made")
+            assertContentEquals(broken, File(dir, "bybb-before-v$DATABASE_VERSION.db").readBytes())
             assertEquals(1L, fileUserVersion(file))
 
             // The original database is repaired (new copy from golden), and opening repeats the migration.
             goldenV1.copyTo(file, overwrite = true)
             val db = openDatabaseFile(file.absolutePath)
             try {
-                assertEquals(2L, userVersion(db))
+                assertEquals(DATABASE_VERSION.toLong(), userVersion(db))
             } finally {
                 db.close()
             }
-            assertContentEquals(goldenV1.readBytes(), File(dir, "bybb-before-v2.db").readBytes())
+            assertContentEquals(goldenV1.readBytes(), File(dir, "bybb-before-v$DATABASE_VERSION.db").readBytes())
         } finally {
             dir.deleteRecursively()
         }
@@ -392,7 +397,7 @@ class DatabaseMigrationTest {
             File("${file.absolutePath}-wal").writeBytes("garbage wal".encodeToByteArray())
             val files = ProbeUnreadableFiles(JcaBackupFiles(dir))
             copyDatabaseBeforeMigration(file.absolutePath, files)
-            val copy = File(dir, "bybb-before-v2.db")
+            val copy = File(dir, "bybb-before-v$DATABASE_VERSION.db")
             assertTrue(copy.isFile, "The header version was lower and the copy must still be made")
             assertContentEquals(original, copy.readBytes())
         } finally {
@@ -412,7 +417,7 @@ class DatabaseMigrationTest {
             assertFailsWith<IllegalStateException> {
                 copyDatabaseBeforeMigration(file.absolutePath, files)
             }
-            assertFalse(File(dir, "bybb-before-v2.db").exists())
+            assertFalse(File(dir, "bybb-before-v$DATABASE_VERSION.db").exists())
         } finally {
             dir.deleteRecursively()
         }
@@ -568,9 +573,9 @@ class DatabaseMigrationTest {
             connection.exec("INSERT INTO setting (\"key\", \"value\") VALUES ('fail_path', '1')")
             val wal = File("${live.absolutePath}-wal")
             assertTrue(wal.isFile && wal.length() > 0, "No WAL file was created")
-            val target = File(dir, "bybb-before-v2.db")
+            val target = File(dir, "bybb-before-v$DATABASE_VERSION.db")
             target.writeBytes("old copy".toByteArray())
-            val targetWal = File(dir, "bybb-before-v2.db-wal")
+            val targetWal = File(dir, "bybb-before-v$DATABASE_VERSION.db-wal")
             targetWal.writeBytes("old wal".toByteArray())
             val liveBytes = live.readBytes()
             val walBytes = wal.readBytes()
@@ -728,6 +733,41 @@ class DatabaseMigrationTest {
             assertEquals(1, countRows(file, "intake_pause", "WHERE item_id = 'missing-item'"))
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun migrationToVersion3KeepsTheRowsAndLeavesTheTimeOfChangeUnknown() = databaseTest {
+        val tables = listOf(
+            "exercise",
+            "program",
+            "workout",
+            "body_record",
+            "food_product",
+            "food_dish",
+            "food_norm",
+            "meal_list",
+        )
+        for (golden in listOf(goldenV1, goldenV2)) {
+            val dir = tempDir()
+            try {
+                val file = File(dir, "database.db")
+                golden.copyTo(file, overwrite = true)
+                val before = tables.associateWith { countRows(file, it) }
+                val db = openDatabaseFile(file.absolutePath)
+                try {
+                    assertEquals(DATABASE_VERSION.toLong(), userVersion(db))
+                } finally {
+                    db.close()
+                }
+                for (table in tables) {
+                    assertTrue(before.getValue(table) > 0, "No golden rows in $table")
+                    assertEquals(before[table], countRows(file, table), "Rows of $table")
+                    assertEquals(0, countRows(file, table, "WHERE updated_at IS NOT NULL"), table)
+                }
+            } finally {
+                dir.deleteRecursively()
+            }
         }
     }
 

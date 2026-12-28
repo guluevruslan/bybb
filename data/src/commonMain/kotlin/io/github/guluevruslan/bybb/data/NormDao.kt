@@ -167,15 +167,19 @@ interface NormDao {
 
     /** Stores the meals of the plain mode in the hidden meal list with id 'plain'. */
     @Transaction
-    suspend fun savePlainMeals(meals: List<String>) {
-        if (mealListById(PLAIN_MEAL_LIST_ID) == null) {
+    suspend fun savePlainMeals(meals: List<String>, nowMillis: Long) {
+        val stored = mealListById(PLAIN_MEAL_LIST_ID)
+        if (stored == null) {
             insertMealList(
                 MealListEntity(
                     id = PLAIN_MEAL_LIST_ID,
                     name = PLAIN_MEAL_LIST_NAME,
                     position = -1,
+                    updatedAt = nowMillis,
                 ),
             )
+        } else {
+            updateMealList(stored.copy(updatedAt = nowMillis))
         }
         deleteMealListItems(PLAIN_MEAL_LIST_ID)
         if (meals.isNotEmpty()) {

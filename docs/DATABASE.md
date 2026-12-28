@@ -1,6 +1,6 @@
 # Database
 
-Room database `BybbDatabase`, version 2 (version 1 was the first public version, released and frozen; the released schema and golden files are kept, see "Rules for changes").
+Room database `BybbDatabase`, version 3 (versions 1 and 2 are frozen, phones with their data exist; the released schema and golden files are kept, see "Rules for changes").
 
 Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays()`),
 **epoch ms** = milliseconds since 1970-01-01T00:00:00Z,
@@ -10,9 +10,9 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 
 ## Exercise and programs
 
-- **exercise** — own exercises (the catalogue is in code). `id` (TEXT PK, `own:` prefix for own), `name` (TEXT), `section` (TEXT `CatalogSection`: `EXERCISE`, `ACTIVITY`), `muscle_group` (TEXT `MuscleGroup` or null), `kind` (TEXT `SetKind`: `WEIGHT_REPS`, `REPS`, `TIME`, `DISTANCE_TIME`, or null), `figure` (TEXT figure id or null), `color` (INTEGER RGB or null), `archived` (bool).
+- **exercise** — own exercises (the catalogue is in code). `id` (TEXT PK, `own:` prefix for own), `name` (TEXT), `section` (TEXT `CatalogSection`: `EXERCISE`, `ACTIVITY`), `muscle_group` (TEXT `MuscleGroup` or null), `kind` (TEXT `SetKind`: `WEIGHT_REPS`, `REPS`, `TIME`, `DISTANCE_TIME`, or null), `figure` (TEXT figure id or null), `color` (INTEGER RGB or null), `archived` (bool). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 - **exercise_note** — note shown on an exercise card. `exercise_id` (TEXT PK, exercise id), `note` (TEXT).
-- **program** — workout program. `id` (TEXT PK), `name` (TEXT), `color` (INTEGER RGB), `position` (INTEGER order in the list), `repeat_kind` (TEXT `WEEKLY`, `EVERY_DAYS`, `MONTHLY`, or null for no schedule), `every_days` (INTEGER N for `EVERY_DAYS`), `start_minutes` (INTEGER minutes of a day for `EVERY_DAYS` and `MONTHLY`, null otherwise), `reminder_kind` (TEXT `BEFORE`, `AT`, or null), `reminder_before_minutes` (INTEGER minutes before the start for `BEFORE`, null otherwise), `reminder_at_minutes` (INTEGER minutes of a day for `AT`, null otherwise), `notify_during` (bool, null = the person did not choose, then the notification settings decide), `figure` (TEXT figure key or null = automatic, the figure of the first exercise that has one; an unknown key reads as automatic and is kept until another picture is chosen).
+- **program** — workout program. `id` (TEXT PK), `name` (TEXT), `color` (INTEGER RGB), `position` (INTEGER order in the list), `repeat_kind` (TEXT `WEEKLY`, `EVERY_DAYS`, `MONTHLY`, or null for no schedule), `every_days` (INTEGER N for `EVERY_DAYS`), `start_minutes` (INTEGER minutes of a day for `EVERY_DAYS` and `MONTHLY`, null otherwise), `reminder_kind` (TEXT `BEFORE`, `AT`, or null), `reminder_before_minutes` (INTEGER minutes before the start for `BEFORE`, null otherwise), `reminder_at_minutes` (INTEGER minutes of a day for `AT`, null otherwise), `notify_during` (bool, null = the person did not choose, then the notification settings decide), `figure` (TEXT figure key or null = automatic, the figure of the first exercise that has one; an unknown key reads as automatic and is kept until another picture is chosen). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 - **program_weekday** — weekday days of a `WEEKLY` program schedule, PK (`program_id`, `weekday`), FK `program_id` -> `program.id` CASCADE. `weekday` (INTEGER 1..7, Monday..Sunday), `start_minutes` (INTEGER minutes of a day or null for a day-only schedule).
 - **program_month_day** — days of a month of a `MONTHLY` program schedule, PK (`program_id`, `month_day`), FK `program_id` -> `program.id` CASCADE. `month_day` (INTEGER 1..31).
 - **program_skip** — skipped days of a program, PK (`program_id`, `day`), FK `program_id` -> `program.id` CASCADE. `day` (epoch day).
@@ -20,7 +20,7 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 
 ## Workouts
 
-- **workout** — a running or finished workout. `id` (TEXT PK), `program_id` (TEXT FK -> `program.id` SET NULL, or null), `name` (TEXT), `color` (INTEGER RGB), `started_at` (epoch ms), `offset_seconds` (INTEGER UTC offset at the start in seconds), `finished_at` (epoch ms, null while running), `rest_ends_at` (epoch ms end of the rest timer, or null), `note` (TEXT), `notify_during` (bool, copied from the program when the workout starts, null without a program or without a choice).
+- **workout** — a running or finished workout. `id` (TEXT PK), `program_id` (TEXT FK -> `program.id` SET NULL, or null), `name` (TEXT), `color` (INTEGER RGB), `started_at` (epoch ms), `offset_seconds` (INTEGER UTC offset at the start in seconds), `finished_at` (epoch ms, null while running), `rest_ends_at` (epoch ms end of the rest timer, or null), `note` (TEXT), `notify_during` (bool, copied from the program when the workout starts, null without a program or without a choice). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 - **workout_item** — exercise of a workout with a snapshot of the program settings and its timers. `id` (TEXT PK), `workout_id` (TEXT FK -> `workout.id` CASCADE), `exercise_id` (TEXT exercise id), `position` (INTEGER order), `rest_seconds` (INTEGER seconds or null), `weight_step_grams` (INTEGER grams or null), `prep_seconds` (INTEGER seconds or null), `planned_minutes` (INTEGER minutes or null), `activity_seconds` (INTEGER elapsed seconds of the activity timer), `activity_running_since` (epoch ms or null, activity timer), `set_timer_started_at` (epoch ms or null when the set timer starts counting), `set_timer_goal_seconds` (INTEGER seconds or null), `set_timer_meters` (INTEGER metres or null), `set_timer_warm_up` (bool), `done` (bool).
 - **workout_set** — one logged set. `id` (TEXT PK), `workout_item_id` (TEXT FK -> `workout_item.id` CASCADE), `position` (INTEGER order), `warm_up` (bool), `weight_grams` (INTEGER grams or null), `reps` (INTEGER repetitions or null), `seconds` (INTEGER seconds or null), `meters` (INTEGER metres or null), `logged_at` (epoch ms). Index (`workout_item_id`, `position`).
 
@@ -28,20 +28,20 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 
 - **setting** — key/value application settings, PK `key` (TEXT), `value` (TEXT: decimal numbers, ISO dates, enum names, newline-separated lists). Saved in backups and replaced on restore.
 - **device_setting** — key/value settings of the phone, PK `key` (TEXT), `value` (TEXT). Keys: `notifications_asked`, `reminders_checked_at`, `intake_snoozes`, `intake_checked_at`, `workout_snoozes`, `calendar_kind`, `notification_permission_requested`, `migration_copy_days`. A backup does not contain these rows and restore never touches this table.
-- **body_record** — body measurements, PK (`metric`, `day`). `metric` (TEXT `BodyMetric`), `day` (epoch day), `value` (INTEGER in the smallest unit of the metric: grams for weights, tenths of a percent for fat and water, millimetres for girths).
+- **body_record** — body measurements, PK (`metric`, `day`). `metric` (TEXT `BodyMetric`), `day` (epoch day), `value` (INTEGER in the smallest unit of the metric: grams for weights, tenths of a percent for fat and water, millimetres for girths). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 
 ## Food
 
-- **food_product** — own product, nutrients per 100 g: `kcal_tenths` (tenths of a kcal), `protein_dg`, `fat_dg`, `carbs_dg` (tenths of a gram, nullable). `id` (TEXT PK, `own:` prefix), `name` (TEXT), `archived` (bool), `brand` (TEXT or null).
-- **food_dish** — dish. `id` (TEXT PK, `dish:` prefix), `name` (TEXT), `total_weight_dg` (tenths of a gram, null = sum of parts), `servings` (INTEGER parts 1..99 or null), `archived` (bool).
+- **food_product** — own product, nutrients per 100 g: `kcal_tenths` (tenths of a kcal), `protein_dg`, `fat_dg`, `carbs_dg` (tenths of a gram, nullable). `id` (TEXT PK, `own:` prefix), `name` (TEXT), `archived` (bool), `brand` (TEXT or null). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
+- **food_dish** — dish. `id` (TEXT PK, `dish:` prefix), `name` (TEXT), `total_weight_dg` (tenths of a gram, null = sum of parts), `servings` (INTEGER parts 1..99 or null), `archived` (bool). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 - **food_dish_part** — part of a dish, PK (`dish_id`, `position`), FK `dish_id` -> `food_dish.id` CASCADE. `position` (INTEGER order), `food_ref` (TEXT product id, indexed), `name` (TEXT product name snapshot), `amount_dg` (tenths of a gram), `kcal_tenths` (tenths of a kcal per 100 g), `protein_dg`, `fat_dg`, `carbs_dg` (tenths of a gram per 100 g, nullable), `unit` (TEXT unit name entered, null for grams).
 - **food_entry** — a diary entry. `id` (TEXT PK), `day` (epoch day), `meal` (TEXT meal name), `position` (INTEGER order in the meal), `food_ref` (TEXT product or dish id, null for a numbers entry), `name` (TEXT), `state` (TEXT product variant or null), `amount_dg` (tenths of a gram, null for a numbers entry), `kcal_tenths`, `protein_dg`, `fat_dg`, `carbs_dg` (per 100 g: tenths of a kcal and tenths of a gram, nullable), `total_kcal_tenths`, `total_protein_dg`, `total_fat_dg`, `total_carbs_dg` (totals of an entry typed as numbers in the same tenths, nullable), `meal_kind` (TEXT `MealKind` copied from the meal of the list when the entry is written, or null), `created_at` (epoch ms), `unit` (TEXT unit name entered, null for grams), `unit_amount_dg` (tenths of a gram in one unit for a dish part or whole dish, or null), `unit_weighted` (bool, false when the unit grams are not real). Exactly one group of nutrient columns is set: `kcal_tenths` decides; a row with both kcal columns or with neither is not shown. Indices: (`day`), (`food_ref`, `day`). Recalculation of a product or dish touches only the per 100 g group.
 - **food_day** — special settings and a saved snapshot of one diary day. `day` (epoch day PK), `choice` (TEXT null = no choice, `NONE` = without a norm, `NORM` = a norm), `norm_id` (TEXT norm id when `choice` = `NORM`, no foreign key), `own_meals` (bool, true when the day has its own meal list in `food_day_meal`), `saved_name` (TEXT norm name), `saved_color` (INTEGER RGB), `saved_protein_g`, `saved_fat_g`, `saved_carbs_g` (whole grams), `saved` (bool; all saved columns null with `saved` = 1 means no norm).
 - **food_day_meal** — own meal of a day, PK (`day`, `position`), FK `day` -> `food_day.day` CASCADE. `name` (TEXT meal name), `kind` (TEXT `MealKind` for the default meals the app creates, null for names typed by the person).
 - **food_day_skipped_meal** — skipped meal of a day, PK (`day`, `name`), FK `day` -> `food_day.day` CASCADE.
-- **food_norm** — daily norm. `id` (TEXT PK), `name` (TEXT), `color` (INTEGER RGB), `protein_g`, `fat_g`, `carbs_g` (whole grams), `meal_list_id` (TEXT FK -> `meal_list.id`, NO ACTION, deferred, indexed), `rule` (TEXT `EVERY_DAY`, `WEEKDAYS`, `BY_TRAINING`, `DATES`, `NONE`), `weekdays` (INTEGER weekday mask for `WEEKDAYS`), `training`, `rest` (bool flags for `BY_TRAINING`), `priority` (INTEGER, the higher value wins a day), `position` (INTEGER order).
+- **food_norm** — daily norm. `id` (TEXT PK), `name` (TEXT), `color` (INTEGER RGB), `protein_g`, `fat_g`, `carbs_g` (whole grams), `meal_list_id` (TEXT FK -> `meal_list.id`, NO ACTION, deferred, indexed), `rule` (TEXT `EVERY_DAY`, `WEEKDAYS`, `BY_TRAINING`, `DATES`, `NONE`), `weekdays` (INTEGER weekday mask for `WEEKDAYS`), `training`, `rest` (bool flags for `BY_TRAINING`), `priority` (INTEGER, the higher value wins a day), `position` (INTEGER order). `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 - **food_norm_date** — dates of a `DATES` norm, PK (`norm_id`, `day`), FK `norm_id` -> `food_norm.id` CASCADE. `day` (epoch day).
-- **meal_list** — named list of meals. `id` (TEXT PK), `name` (TEXT), `position` (INTEGER order). The fixed row `id` = `plain` holds the meals of the plain mode; no list of the interface shows it and it cannot be deleted.
+- **meal_list** — named list of meals. `id` (TEXT PK), `name` (TEXT), `position` (INTEGER order). The fixed row `id` = `plain` holds the meals of the plain mode; no list of the interface shows it and it cannot be deleted. `updated_at` (INTEGER epoch ms of the last change, see below, or null).
 - **meal_list_item** — meal of a meal list, PK (`meal_list_id`, `position`), FK `meal_list_id` -> `meal_list.id` CASCADE. `name` (TEXT meal name), `kind` (TEXT `MealKind` for the default meals the app creates, null for names typed by the person).
 
 ## Intake
@@ -58,6 +58,17 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 - `*_dg` columns (`amount_dg`, `unit_amount_dg`, `total_weight_dg`, `protein_dg`, `fat_dg`, `carbs_dg`, `total_protein_dg`, `total_fat_dg`, `total_carbs_dg`) are tenths of a gram in food tables; `intake_time.amount_milli` and `intake_record.amount_milli` are thousandths of the unit.
 - `program_weekday.weekday` is a weekday 1..7 and `program_month_day.month_day` is a day of a month 1..31; `program_skip.day`, `body_record.day`, `food_entry.day`, `food_day.day`, `food_norm_date.day` and `intake_record.day` are epoch days.
 - `intake_record.time_minutes`, `intake_time.time_minutes`, `program.start_minutes`, `program_weekday.start_minutes`, `program.reminder_at_minutes` are minutes of a day; `intake_item.remind_every_minutes`, `intake_item.remind_before_minutes` and `program.reminder_before_minutes` are durations in minutes.
+
+## Time of the last change
+
+`updated_at` tells which of two versions of a shared record is newer. It is set by the code that writes the record, not by
+a trigger: a trigger disappears silently when a later migration rebuilds the table.
+
+- It is null in rows stored before version 3 and in a running workout.
+- A change of a child row is a change of its record: items and schedule of a program, items and sets of a finished workout,
+  parts of a dish, dates of a norm, meals of a meal list. A product with new nutrients also changes the dishes that contain it.
+- Personal marks do not change it: position in a list, skipped days, notifications during a workout, days taken by another norm.
+- Every new way to change one of these records sets it and gets a line in `UpdatedAtTest`.
 
 ## Rules for changes
 

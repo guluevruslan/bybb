@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 data class NewExercise(
@@ -26,6 +28,7 @@ data class NewExercise(
 class ExerciseRepository(
     database: BybbDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val now: () -> Instant = { Clock.System.now() },
     private val newId: () -> String = { Uuid.random().toString() },
 ) {
     private val exerciseDao = database.exerciseDao()
@@ -53,6 +56,7 @@ class ExerciseRepository(
                 kindText = (if (activity) SetKind.TIME else new.kind).name,
                 figure = new.move,
                 color = new.color?.rgb,
+                updatedAt = now().toEpochMilliseconds(),
             ),
         )
         return id

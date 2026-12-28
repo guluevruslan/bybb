@@ -252,7 +252,7 @@ class WorkoutRepository(
     }
 
     suspend fun setNote(workoutId: String, note: String) {
-        workoutDao.setWorkoutNote(workoutId, note.trim())
+        workoutDao.setWorkoutNote(workoutId, note.trim(), now().toEpochMilliseconds())
     }
 
     suspend fun setStart(workoutId: String, at: Instant) {
@@ -311,7 +311,7 @@ class WorkoutRepository(
         workoutDao.stopItemTimer(itemId, newId, now().toEpochMilliseconds())
 
     suspend fun setPrep(itemId: String, seconds: Int) {
-        workoutDao.setItemPrep(itemId, seconds)
+        workoutDao.setItemPrep(itemId, seconds, now().toEpochMilliseconds())
     }
 
     suspend fun startActivity(itemId: String) {
@@ -338,7 +338,7 @@ class WorkoutRepository(
     }
 
     suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
-        workoutDao.setFinishedWorkoutMinutes(workoutId, minutes)
+        workoutDao.setFinishedWorkoutMinutes(workoutId, minutes, now().toEpochMilliseconds())
     }
 
     suspend fun addFinishedSet(
@@ -346,7 +346,7 @@ class WorkoutRepository(
         kind: SetKind,
         values: SetValues,
         warmUp: Boolean,
-    ): String = workoutDao.addFinishedWorkoutSet(itemId, kind, values, warmUp, newId)
+    ): String = workoutDao.addFinishedWorkoutSet(itemId, kind, values, warmUp, newId, now().toEpochMilliseconds())
 
     suspend fun correctFinishedSet(
         setId: String,
@@ -354,18 +354,18 @@ class WorkoutRepository(
         values: SetValues,
         warmUp: Boolean,
     ) {
-        workoutDao.correctFinishedWorkoutSet(setId, kind, values, warmUp)
+        workoutDao.correctFinishedWorkoutSet(setId, kind, values, warmUp, now().toEpochMilliseconds())
     }
 
     suspend fun setFinishedActivity(itemId: String, seconds: Int) {
-        workoutDao.setFinishedActivity(itemId, seconds, newId)
+        workoutDao.setFinishedActivity(itemId, seconds, newId, now().toEpochMilliseconds())
     }
 
     suspend fun deleteFinishedSet(setId: String): Boolean =
-        workoutDao.deleteFinishedWorkoutSet(setId)
+        workoutDao.deleteFinishedWorkoutSet(setId, now().toEpochMilliseconds())
 
     suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
-        workoutDao.addFinishedWorkoutItem(workoutId, exerciseId, newId)
+        workoutDao.addFinishedWorkoutItem(workoutId, exerciseId, newId, now().toEpochMilliseconds())
 
     suspend fun setExerciseNote(exerciseId: String, note: String) {
         if (note.isBlank()) {

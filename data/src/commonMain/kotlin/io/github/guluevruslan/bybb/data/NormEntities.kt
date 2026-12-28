@@ -61,6 +61,7 @@ data class FoodNormEntity(
     val rest: Boolean = false,
     val priority: Long,
     val position: Int,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 )
 
 @Entity(
@@ -85,6 +86,7 @@ data class MealListEntity(
     @PrimaryKey val id: String,
     val name: String,
     val position: Int,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 )
 
 internal fun weekdayMask(days: Set<DayOfWeek>): Int =

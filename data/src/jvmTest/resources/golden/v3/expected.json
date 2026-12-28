@@ -1,0 +1,1358 @@
+{
+  "body_record": [
+    {
+      "metric": "CALF_LEFT",
+      "day": 20501,
+      "value": 900,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "CALF_RIGHT",
+      "day": 20501,
+      "value": 150,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "CHEST",
+      "day": 20501,
+      "value": 1050,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "FAT",
+      "day": 20500,
+      "value": 185,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "MUSCLE",
+      "day": 20500,
+      "value": 50000,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "NECK",
+      "day": 20500,
+      "value": 380,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "SHOULDERS",
+      "day": 20501,
+      "value": 1200,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "WATER",
+      "day": 20500,
+      "value": 550,
+      "updated_at": 1771372800000
+    },
+    {
+      "metric": "WEIGHT",
+      "day": 20500,
+      "value": 75500,
+      "updated_at": 1771372800000
+    }
+  ],
+  "device_setting": [
+    {
+      "key": "calendar_kind",
+      "value": "INTAKES"
+    },
+    {
+      "key": "intake_checked_at",
+      "value": "1771372810000"
+    },
+    {
+      "key": "intake_snoozes",
+      "value": "2026-02-16|08:30|1771400000000"
+    },
+    {
+      "key": "notification_permission_requested",
+      "value": "1"
+    },
+    {
+      "key": "notifications_asked",
+      "value": "1"
+    },
+    {
+      "key": "reminders_checked_at",
+      "value": "1771372800000"
+    }
+  ],
+  "exercise": [
+    {
+      "id": "own:g1",
+      "name": "Своё жимовое",
+      "section": "EXERCISE",
+      "muscle_group": "CHEST",
+      "kind": "WEIGHT_REPS",
+      "figure": "pushup",
+      "color": 2047958,
+      "archived": 0,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "own:g2",
+      "name": "Own stretch",
+      "section": "ACTIVITY",
+      "muscle_group": null,
+      "kind": "TIME",
+      "figure": "stretch",
+      "color": null,
+      "archived": 0,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "own:g9",
+      "name": "Before version 3",
+      "section": "EXERCISE",
+      "muscle_group": "BACK",
+      "kind": "REPS",
+      "figure": null,
+      "color": null,
+      "archived": 0,
+      "updated_at": null
+    }
+  ],
+  "exercise_note": [
+    {
+      "exercise_id": "own:g1",
+      "note": "Локти под углом 45 градусов"
+    },
+    {
+      "exercise_id": "own:g2",
+      "note": "Feel the stretch"
+    }
+  ],
+  "food_day": [
+    {
+      "day": 20500,
+      "choice": "NORM",
+      "norm_id": "norm:g1",
+      "own_meals": 1,
+      "saved_name": "Норма на тренировку",
+      "saved_color": 2047958,
+      "saved_protein_g": 120,
+      "saved_fat_g": 60,
+      "saved_carbs_g": 250,
+      "saved": 1
+    },
+    {
+      "day": 20501,
+      "choice": "NONE",
+      "norm_id": null,
+      "own_meals": 0,
+      "saved_name": null,
+      "saved_color": null,
+      "saved_protein_g": null,
+      "saved_fat_g": null,
+      "saved_carbs_g": null,
+      "saved": 1
+    },
+    {
+      "day": 20502,
+      "choice": null,
+      "norm_id": null,
+      "own_meals": 0,
+      "saved_name": "Every day norm",
+      "saved_color": 46016,
+      "saved_protein_g": 110,
+      "saved_fat_g": 55,
+      "saved_carbs_g": 220,
+      "saved": 1
+    },
+    {
+      "day": 20503,
+      "choice": "NORM",
+      "norm_id": "norm:g2",
+      "own_meals": 0,
+      "saved_name": null,
+      "saved_color": null,
+      "saved_protein_g": null,
+      "saved_fat_g": null,
+      "saved_carbs_g": null,
+      "saved": 0
+    }
+  ],
+  "food_day_meal": [
+    {
+      "day": 20500,
+      "position": 0,
+      "name": "Завтрак",
+      "kind": "BREAKFAST"
+    },
+    {
+      "day": 20500,
+      "position": 1,
+      "name": "Поздний завтрак",
+      "kind": null
+    }
+  ],
+  "food_day_skipped_meal": [
+    {
+      "day": 20500,
+      "name": "Перекус"
+    }
+  ],
+  "food_dish": [
+    {
+      "id": "dish:g1",
+      "name": "Оливье",
+      "total_weight_dg": 10000,
+      "servings": 4,
+      "archived": 0,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "dish:g2",
+      "name": "Own bowl",
+      "total_weight_dg": null,
+      "servings": 5,
+      "archived": 1,
+      "updated_at": 1771372800000
+    }
+  ],
+  "food_dish_part": [
+    {
+      "dish_id": "dish:g1",
+      "position": 0,
+      "food_ref": "own:g1",
+      "name": "Творог домашний",
+      "amount_dg": 5000,
+      "kcal_tenths": 1210,
+      "protein_dg": 170,
+      "fat_dg": 50,
+      "carbs_dg": 20,
+      "unit": "PIECE"
+    },
+    {
+      "dish_id": "dish:g1",
+      "position": 1,
+      "food_ref": "egg",
+      "name": "Яйцо куриное",
+      "amount_dg": 3000,
+      "kcal_tenths": 1430,
+      "protein_dg": 126,
+      "fat_dg": 95,
+      "carbs_dg": 7,
+      "unit": null
+    },
+    {
+      "dish_id": "dish:g2",
+      "position": 0,
+      "food_ref": "own:g2",
+      "name": "Own mix",
+      "amount_dg": 2500,
+      "kcal_tenths": 3500,
+      "protein_dg": null,
+      "fat_dg": null,
+      "carbs_dg": null,
+      "unit": null
+    }
+  ],
+  "food_entry": [
+    {
+      "id": "f1",
+      "day": 20500,
+      "meal": "Завтрак",
+      "position": 0,
+      "food_ref": "own:g1",
+      "name": "Творог домашний",
+      "created_at": 1771372800000,
+      "state": null,
+      "amount_dg": 1500,
+      "kcal_tenths": 1210,
+      "protein_dg": 170,
+      "fat_dg": 50,
+      "carbs_dg": 20,
+      "total_kcal_tenths": null,
+      "total_protein_dg": null,
+      "total_fat_dg": null,
+      "total_carbs_dg": null,
+      "meal_kind": "BREAKFAST",
+      "unit": null,
+      "unit_amount_dg": null,
+      "unit_weighted": 1
+    },
+    {
+      "id": "f2",
+      "day": 20500,
+      "meal": "Обед",
+      "position": 0,
+      "food_ref": null,
+      "name": "Обед в гостях",
+      "created_at": 1771372800000,
+      "state": null,
+      "amount_dg": null,
+      "kcal_tenths": null,
+      "protein_dg": null,
+      "fat_dg": null,
+      "carbs_dg": null,
+      "total_kcal_tenths": 5200,
+      "total_protein_dg": 200,
+      "total_fat_dg": 150,
+      "total_carbs_dg": 600,
+      "meal_kind": "LUNCH",
+      "unit": null,
+      "unit_amount_dg": null,
+      "unit_weighted": 1
+    },
+    {
+      "id": "f3",
+      "day": 20500,
+      "meal": "Поздний завтрак",
+      "position": 0,
+      "food_ref": "egg",
+      "name": "Яйцо куриное",
+      "created_at": 1771372800000,
+      "state": null,
+      "amount_dg": 1100,
+      "kcal_tenths": 1430,
+      "protein_dg": 126,
+      "fat_dg": 95,
+      "carbs_dg": 7,
+      "total_kcal_tenths": null,
+      "total_protein_dg": null,
+      "total_fat_dg": null,
+      "total_carbs_dg": null,
+      "meal_kind": null,
+      "unit": "PIECE",
+      "unit_amount_dg": null,
+      "unit_weighted": 1
+    },
+    {
+      "id": "f4",
+      "day": 20501,
+      "meal": "Ужин",
+      "position": 0,
+      "food_ref": "dish:g1",
+      "name": "Оливье",
+      "created_at": 1771372800000,
+      "state": "с майонезом",
+      "amount_dg": 2000,
+      "kcal_tenths": 1034,
+      "protein_dg": 123,
+      "fat_dg": 54,
+      "carbs_dg": 12,
+      "total_kcal_tenths": null,
+      "total_protein_dg": null,
+      "total_fat_dg": null,
+      "total_carbs_dg": null,
+      "meal_kind": "DINNER",
+      "unit": "PART",
+      "unit_amount_dg": 2500,
+      "unit_weighted": 1
+    },
+    {
+      "id": "f5",
+      "day": 20501,
+      "meal": "Перекус",
+      "position": 0,
+      "food_ref": "dish:g2",
+      "name": "Own bowl",
+      "created_at": 1771372800000,
+      "state": null,
+      "amount_dg": 1000,
+      "kcal_tenths": 3500,
+      "protein_dg": null,
+      "fat_dg": null,
+      "carbs_dg": null,
+      "total_kcal_tenths": null,
+      "total_protein_dg": null,
+      "total_fat_dg": null,
+      "total_carbs_dg": null,
+      "meal_kind": "SNACK",
+      "unit": "PART",
+      "unit_amount_dg": 500,
+      "unit_weighted": 0
+    },
+    {
+      "id": "f6",
+      "day": 20502,
+      "meal": "Завтрак",
+      "position": 0,
+      "food_ref": "own:g3",
+      "name": "Овсянка с ягодами",
+      "created_at": 1771372800000,
+      "state": null,
+      "amount_dg": 2500,
+      "kcal_tenths": 920,
+      "protein_dg": 40,
+      "fat_dg": 20,
+      "carbs_dg": 150,
+      "total_kcal_tenths": null,
+      "total_protein_dg": null,
+      "total_fat_dg": null,
+      "total_carbs_dg": null,
+      "meal_kind": "BREAKFAST",
+      "unit": null,
+      "unit_amount_dg": null,
+      "unit_weighted": 1
+    }
+  ],
+  "food_norm": [
+    {
+      "id": "norm:g1",
+      "name": "Норма на тренировку",
+      "color": 2047958,
+      "protein_g": 120,
+      "fat_g": 60,
+      "carbs_g": 250,
+      "meal_list_id": "ml:g1",
+      "rule": "DATES",
+      "weekdays": 0,
+      "training": 0,
+      "rest": 0,
+      "priority": 1,
+      "position": 0,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "norm:g2",
+      "name": "Норма по будням",
+      "color": 3026478,
+      "protein_g": 100,
+      "fat_g": 50,
+      "carbs_g": 200,
+      "meal_list_id": "plain",
+      "rule": "WEEKDAYS",
+      "weekdays": 31,
+      "training": 0,
+      "rest": 0,
+      "priority": 2,
+      "position": 1,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "norm:g3",
+      "name": "Training norm",
+      "color": 0,
+      "protein_g": 150,
+      "fat_g": 70,
+      "carbs_g": 300,
+      "meal_list_id": "ml:g2",
+      "rule": "BY_TRAINING",
+      "weekdays": 0,
+      "training": 1,
+      "rest": 0,
+      "priority": 3,
+      "position": 2,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "norm:g4",
+      "name": "Every day norm",
+      "color": 46016,
+      "protein_g": 110,
+      "fat_g": 55,
+      "carbs_g": 220,
+      "meal_list_id": "ml:g1",
+      "rule": "EVERY_DAY",
+      "weekdays": 0,
+      "training": 0,
+      "rest": 0,
+      "priority": 4,
+      "position": 3,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "norm:g5",
+      "name": "No days norm",
+      "color": 0,
+      "protein_g": 0,
+      "fat_g": 0,
+      "carbs_g": 0,
+      "meal_list_id": "plain",
+      "rule": "NONE",
+      "weekdays": 0,
+      "training": 0,
+      "rest": 0,
+      "priority": 5,
+      "position": 4,
+      "updated_at": 1771372800000
+    }
+  ],
+  "food_norm_date": [
+    {
+      "norm_id": "norm:g1",
+      "day": 20500
+    },
+    {
+      "norm_id": "norm:g1",
+      "day": 20502
+    }
+  ],
+  "food_product": [
+    {
+      "id": "own:g1",
+      "name": "Творог домашний",
+      "kcal_tenths": 1210,
+      "protein_dg": 170,
+      "fat_dg": 50,
+      "carbs_dg": 20,
+      "archived": 0,
+      "brand": "Моя марка",
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "own:g2",
+      "name": "Own mix",
+      "kcal_tenths": 3500,
+      "protein_dg": null,
+      "fat_dg": null,
+      "carbs_dg": null,
+      "archived": 1,
+      "brand": null,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "own:g3",
+      "name": "Овсянка с ягодами",
+      "kcal_tenths": 920,
+      "protein_dg": 40,
+      "fat_dg": 20,
+      "carbs_dg": 150,
+      "archived": 0,
+      "brand": "Brand",
+      "updated_at": 1771372800000
+    }
+  ],
+  "intake_item": [
+    {
+      "id": "in:g1",
+      "name": "Витамин D",
+      "unit": "IU",
+      "finished_from_day": null,
+      "position": 0,
+      "remind": 1,
+      "remind_every_minutes": 480,
+      "remind_mode": "REPEAT",
+      "night_repeats": 1,
+      "show_name": 1,
+      "remind_before_minutes": null
+    },
+    {
+      "id": "in:g2",
+      "name": "Magnesium",
+      "unit": "TABLET",
+      "finished_from_day": 20510,
+      "position": 1,
+      "remind": 0,
+      "remind_every_minutes": null,
+      "remind_mode": "ONCE",
+      "night_repeats": 0,
+      "show_name": 0,
+      "remind_before_minutes": null
+    },
+    {
+      "id": "in:g3",
+      "name": "Омега-3",
+      "unit": "CAPSULE",
+      "finished_from_day": null,
+      "position": 2,
+      "remind": 1,
+      "remind_every_minutes": null,
+      "remind_mode": null,
+      "night_repeats": 0,
+      "show_name": 1,
+      "remind_before_minutes": null
+    },
+    {
+      "id": "in:g4",
+      "name": "Evening zinc",
+      "unit": "TABLET",
+      "finished_from_day": null,
+      "position": 3,
+      "remind": 1,
+      "remind_every_minutes": null,
+      "remind_mode": "ONCE",
+      "night_repeats": 0,
+      "show_name": 0,
+      "remind_before_minutes": null
+    },
+    {
+      "id": "in:g5",
+      "name": "Morning iron",
+      "unit": "TABLET",
+      "finished_from_day": null,
+      "position": 4,
+      "remind": 1,
+      "remind_every_minutes": null,
+      "remind_mode": "ONCE",
+      "night_repeats": 0,
+      "show_name": 0,
+      "remind_before_minutes": 15
+    },
+    {
+      "id": "in:g6",
+      "name": "Night calcium",
+      "unit": "TABLET",
+      "finished_from_day": null,
+      "position": 5,
+      "remind": 1,
+      "remind_every_minutes": null,
+      "remind_mode": "ONCE",
+      "night_repeats": 0,
+      "show_name": 0,
+      "remind_before_minutes": 1440
+    }
+  ],
+  "intake_pause": [
+    {
+      "item_id": "in:g1",
+      "from_day": 20505,
+      "to_day": 20507
+    },
+    {
+      "item_id": "in:g2",
+      "from_day": 20520,
+      "to_day": null
+    }
+  ],
+  "intake_plan": [
+    {
+      "item_id": "in:g1",
+      "from_day": 20500,
+      "start_day": 20500,
+      "repeat_kind": "EVERY_DAY",
+      "weekdays": 0,
+      "every_days": null,
+      "breaks_on": null,
+      "breaks_off": null,
+      "repeat_unit": null,
+      "end_kind": "NEVER",
+      "end_count": null,
+      "end_unit": null,
+      "end_day": null
+    },
+    {
+      "item_id": "in:g2",
+      "from_day": 20500,
+      "start_day": 20500,
+      "repeat_kind": "WEEKDAYS",
+      "weekdays": 9,
+      "every_days": null,
+      "breaks_on": null,
+      "breaks_off": null,
+      "repeat_unit": null,
+      "end_kind": "LENGTH",
+      "end_count": 30,
+      "end_unit": "DAY",
+      "end_day": null
+    },
+    {
+      "item_id": "in:g2",
+      "from_day": 20510,
+      "start_day": 20510,
+      "repeat_kind": "BREAKS",
+      "weekdays": 0,
+      "every_days": null,
+      "breaks_on": 2,
+      "breaks_off": 1,
+      "repeat_unit": "WEEK",
+      "end_kind": "UNTIL",
+      "end_count": null,
+      "end_unit": null,
+      "end_day": 20600
+    },
+    {
+      "item_id": "in:g3",
+      "from_day": 20500,
+      "start_day": 20500,
+      "repeat_kind": "EVERY_DAYS",
+      "weekdays": 0,
+      "every_days": 2,
+      "breaks_on": null,
+      "breaks_off": null,
+      "repeat_unit": null,
+      "end_kind": "NEVER",
+      "end_count": null,
+      "end_unit": null,
+      "end_day": null
+    },
+    {
+      "item_id": "in:g4",
+      "from_day": 20500,
+      "start_day": 20500,
+      "repeat_kind": "EVERY_DAY",
+      "weekdays": 0,
+      "every_days": null,
+      "breaks_on": null,
+      "breaks_off": null,
+      "repeat_unit": null,
+      "end_kind": "NEVER",
+      "end_count": null,
+      "end_unit": null,
+      "end_day": null
+    },
+    {
+      "item_id": "in:g5",
+      "from_day": 20500,
+      "start_day": 20500,
+      "repeat_kind": "EVERY_DAY",
+      "weekdays": 0,
+      "every_days": null,
+      "breaks_on": null,
+      "breaks_off": null,
+      "repeat_unit": null,
+      "end_kind": "NEVER",
+      "end_count": null,
+      "end_unit": null,
+      "end_day": null
+    },
+    {
+      "item_id": "in:g6",
+      "from_day": 20500,
+      "start_day": 20500,
+      "repeat_kind": "EVERY_DAY",
+      "weekdays": 0,
+      "every_days": null,
+      "breaks_on": null,
+      "breaks_off": null,
+      "repeat_unit": null,
+      "end_kind": "NEVER",
+      "end_count": null,
+      "end_unit": null,
+      "end_day": null
+    }
+  ],
+  "intake_record": [
+    {
+      "item_id": "in:g1",
+      "day": 20500,
+      "time_minutes": 1439,
+      "status": "TAKEN",
+      "amount_milli": 500,
+      "taken_at": 1771276200000,
+      "taken_offset_seconds": 10800
+    },
+    {
+      "item_id": "in:g1",
+      "day": 20500,
+      "time_minutes": 480,
+      "status": "TAKEN",
+      "amount_milli": 1000,
+      "taken_at": 1771218300000,
+      "taken_offset_seconds": 10800
+    },
+    {
+      "item_id": "in:g1",
+      "day": 20501,
+      "time_minutes": 0,
+      "status": "SKIPPED",
+      "amount_milli": 500,
+      "taken_at": null,
+      "taken_offset_seconds": null
+    },
+    {
+      "item_id": "in:g2",
+      "day": 20500,
+      "time_minutes": 540,
+      "status": "TAKEN",
+      "amount_milli": 1000,
+      "taken_at": 1771221600000,
+      "taken_offset_seconds": 10800
+    },
+    {
+      "item_id": "in:g2",
+      "day": 20507,
+      "time_minutes": 540,
+      "status": "SKIPPED",
+      "amount_milli": 1000,
+      "taken_at": null,
+      "taken_offset_seconds": null
+    },
+    {
+      "item_id": "in:g3",
+      "day": 20500,
+      "time_minutes": 720,
+      "status": "TAKEN",
+      "amount_milli": 2,
+      "taken_at": 1771233300000,
+      "taken_offset_seconds": 10800
+    }
+  ],
+  "intake_time": [
+    {
+      "item_id": "in:g1",
+      "from_day": 20500,
+      "time_minutes": 0,
+      "amount_milli": 500,
+      "meal": "ANY"
+    },
+    {
+      "item_id": "in:g1",
+      "from_day": 20500,
+      "time_minutes": 1439,
+      "amount_milli": 250,
+      "meal": "BEFORE"
+    },
+    {
+      "item_id": "in:g1",
+      "from_day": 20500,
+      "time_minutes": 480,
+      "amount_milli": 1000,
+      "meal": "AFTER"
+    },
+    {
+      "item_id": "in:g2",
+      "from_day": 20500,
+      "time_minutes": 540,
+      "amount_milli": 1000,
+      "meal": "WITH"
+    },
+    {
+      "item_id": "in:g2",
+      "from_day": 20510,
+      "time_minutes": 600,
+      "amount_milli": 1000,
+      "meal": "AFTER"
+    },
+    {
+      "item_id": "in:g3",
+      "from_day": 20500,
+      "time_minutes": 720,
+      "amount_milli": 2,
+      "meal": "ANY"
+    },
+    {
+      "item_id": "in:g4",
+      "from_day": 20500,
+      "time_minutes": 540,
+      "amount_milli": 1000,
+      "meal": "ANY"
+    },
+    {
+      "item_id": "in:g5",
+      "from_day": 20500,
+      "time_minutes": 540,
+      "amount_milli": 1000,
+      "meal": "ANY"
+    },
+    {
+      "item_id": "in:g6",
+      "from_day": 20500,
+      "time_minutes": 540,
+      "amount_milli": 1000,
+      "meal": "ANY"
+    }
+  ],
+  "meal_list": [
+    {
+      "id": "ml:g1",
+      "name": "Мои приёмы пищи",
+      "position": 0,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "ml:g2",
+      "name": "English meals",
+      "position": 1,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "plain",
+      "name": "Plain meals",
+      "position": -1,
+      "updated_at": 1771372800000
+    }
+  ],
+  "meal_list_item": [
+    {
+      "meal_list_id": "ml:g1",
+      "position": 0,
+      "name": "Завтрак",
+      "kind": "BREAKFAST"
+    },
+    {
+      "meal_list_id": "ml:g1",
+      "position": 1,
+      "name": "Обед",
+      "kind": "LUNCH"
+    },
+    {
+      "meal_list_id": "ml:g1",
+      "position": 2,
+      "name": "Ужин",
+      "kind": "DINNER"
+    },
+    {
+      "meal_list_id": "ml:g1",
+      "position": 3,
+      "name": "Перекус",
+      "kind": "SNACK"
+    },
+    {
+      "meal_list_id": "ml:g2",
+      "position": 0,
+      "name": "Breakfast",
+      "kind": "BREAKFAST"
+    },
+    {
+      "meal_list_id": "ml:g2",
+      "position": 1,
+      "name": "Second breakfast",
+      "kind": "BREAKFAST"
+    },
+    {
+      "meal_list_id": "ml:g2",
+      "position": 2,
+      "name": "Lunch",
+      "kind": "LUNCH"
+    },
+    {
+      "meal_list_id": "ml:g2",
+      "position": 3,
+      "name": "Tea",
+      "kind": null
+    },
+    {
+      "meal_list_id": "plain",
+      "position": 0,
+      "name": "Завтрак",
+      "kind": "BREAKFAST"
+    },
+    {
+      "meal_list_id": "plain",
+      "position": 1,
+      "name": "Обед",
+      "kind": "LUNCH"
+    },
+    {
+      "meal_list_id": "plain",
+      "position": 2,
+      "name": "Ужин",
+      "kind": "DINNER"
+    },
+    {
+      "meal_list_id": "plain",
+      "position": 3,
+      "name": "Перекус",
+      "kind": "SNACK"
+    }
+  ],
+  "program": [
+    {
+      "id": "p1",
+      "name": "Утренняя программа",
+      "color": 2047958,
+      "position": 0,
+      "repeat_kind": "EVERY_DAYS",
+      "every_days": 2,
+      "start_minutes": 480,
+      "reminder_kind": "BEFORE",
+      "reminder_before_minutes": 15,
+      "reminder_at_minutes": null,
+      "notify_during": 1,
+      "figure": "curl",
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "p4",
+      "name": "Evening program",
+      "color": 3026478,
+      "position": -1,
+      "repeat_kind": "WEEKLY",
+      "every_days": null,
+      "start_minutes": null,
+      "reminder_kind": "AT",
+      "reminder_before_minutes": null,
+      "reminder_at_minutes": 450,
+      "notify_during": null,
+      "figure": null,
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "p7",
+      "name": "Monthly plan",
+      "color": 752211,
+      "position": -2,
+      "repeat_kind": "MONTHLY",
+      "every_days": null,
+      "start_minutes": 600,
+      "reminder_kind": null,
+      "reminder_before_minutes": null,
+      "reminder_at_minutes": null,
+      "notify_during": 0,
+      "figure": "row",
+      "updated_at": 1771372800000
+    },
+    {
+      "id": "p9",
+      "name": "Без расписания",
+      "color": 0,
+      "position": -3,
+      "repeat_kind": null,
+      "every_days": null,
+      "start_minutes": null,
+      "reminder_kind": null,
+      "reminder_before_minutes": null,
+      "reminder_at_minutes": null,
+      "notify_during": null,
+      "figure": null,
+      "updated_at": 1771372800000
+    }
+  ],
+  "program_item": [
+    {
+      "id": "p10",
+      "program_id": "p9",
+      "exercise_id": "squat",
+      "position": 0,
+      "rest_seconds": 120,
+      "weight_step_grams": 2500,
+      "prep_seconds": 20,
+      "planned_minutes": 30
+    },
+    {
+      "id": "p2",
+      "program_id": "p1",
+      "exercise_id": "own:g1",
+      "position": 0,
+      "rest_seconds": 90,
+      "weight_step_grams": 2500,
+      "prep_seconds": 30,
+      "planned_minutes": 45
+    },
+    {
+      "id": "p3",
+      "program_id": "p1",
+      "exercise_id": "bench",
+      "position": 1,
+      "rest_seconds": null,
+      "weight_step_grams": null,
+      "prep_seconds": null,
+      "planned_minutes": null
+    },
+    {
+      "id": "p5",
+      "program_id": "p4",
+      "exercise_id": "own:g2",
+      "position": 0,
+      "rest_seconds": 60,
+      "weight_step_grams": null,
+      "prep_seconds": 10,
+      "planned_minutes": null
+    },
+    {
+      "id": "p6",
+      "program_id": "p4",
+      "exercise_id": "plank",
+      "position": 1,
+      "rest_seconds": null,
+      "weight_step_grams": null,
+      "prep_seconds": 10,
+      "planned_minutes": null
+    },
+    {
+      "id": "p8",
+      "program_id": "p7",
+      "exercise_id": "crunch",
+      "position": 0,
+      "rest_seconds": 45,
+      "weight_step_grams": null,
+      "prep_seconds": null,
+      "planned_minutes": null
+    }
+  ],
+  "program_month_day": [
+    {
+      "program_id": "p7",
+      "month_day": 1
+    },
+    {
+      "program_id": "p7",
+      "month_day": 31
+    }
+  ],
+  "program_skip": [
+    {
+      "program_id": "p1",
+      "day": 20502
+    },
+    {
+      "program_id": "p4",
+      "day": 20501
+    }
+  ],
+  "program_weekday": [
+    {
+      "program_id": "p4",
+      "weekday": 1,
+      "start_minutes": 480
+    },
+    {
+      "program_id": "p4",
+      "weekday": 7,
+      "start_minutes": 1140
+    }
+  ],
+  "setting": [
+    {
+      "key": "birth_date",
+      "value": "2000-01-01"
+    },
+    {
+      "key": "extend_seconds",
+      "value": "15"
+    },
+    {
+      "key": "food_mode",
+      "value": "NORM"
+    },
+    {
+      "key": "height_mm",
+      "value": "1800"
+    },
+    {
+      "key": "intake_course",
+      "value": "0"
+    },
+    {
+      "key": "intake_reminder_mode",
+      "value": "45"
+    },
+    {
+      "key": "intake_reminders",
+      "value": "1"
+    },
+    {
+      "key": "notify_during_workout",
+      "value": "1"
+    },
+    {
+      "key": "notify_intakes",
+      "value": "0"
+    },
+    {
+      "key": "notify_workout_reminders",
+      "value": "0"
+    },
+    {
+      "key": "notify_workouts",
+      "value": "1"
+    },
+    {
+      "key": "prep_seconds",
+      "value": "30"
+    },
+    {
+      "key": "rest_seconds",
+      "value": "90"
+    },
+    {
+      "key": "sex",
+      "value": "MALE"
+    },
+    {
+      "key": "theme",
+      "value": "DARK"
+    },
+    {
+      "key": "weight_step_grams",
+      "value": "2500"
+    },
+    {
+      "key": "weight_unit",
+      "value": "LB"
+    }
+  ],
+  "workout": [
+    {
+      "id": "w1",
+      "program_id": "p1",
+      "name": "Утренняя программа",
+      "color": 2047958,
+      "started_at": 1771218000000,
+      "offset_seconds": 10800,
+      "finished_at": 1771219800000,
+      "rest_ends_at": null,
+      "note": "Felt strong",
+      "notify_during": 1,
+      "updated_at": 1771219800000
+    },
+    {
+      "id": "w12",
+      "program_id": null,
+      "name": "Walk",
+      "color": 3026478,
+      "started_at": 1771398000000,
+      "offset_seconds": 10800,
+      "finished_at": 1771399200000,
+      "rest_ends_at": null,
+      "note": "",
+      "notify_during": null,
+      "updated_at": 1771399200000
+    },
+    {
+      "id": "w7",
+      "program_id": "p4",
+      "name": "Evening program",
+      "color": 3026478,
+      "started_at": 1771340400000,
+      "offset_seconds": 10800,
+      "finished_at": 1771344850000,
+      "rest_ends_at": null,
+      "note": "",
+      "notify_during": null,
+      "updated_at": 1771344850000
+    }
+  ],
+  "workout_item": [
+    {
+      "id": "w13",
+      "workout_id": "w12",
+      "exercise_id": "walk",
+      "position": 0,
+      "rest_seconds": null,
+      "weight_step_grams": null,
+      "prep_seconds": null,
+      "planned_minutes": null,
+      "activity_seconds": 600,
+      "activity_running_since": null,
+      "set_timer_started_at": null,
+      "set_timer_goal_seconds": null,
+      "set_timer_meters": null,
+      "set_timer_warm_up": 0,
+      "done": 1
+    },
+    {
+      "id": "w2",
+      "workout_id": "w1",
+      "exercise_id": "own:g1",
+      "position": 0,
+      "rest_seconds": 90,
+      "weight_step_grams": 2500,
+      "prep_seconds": 30,
+      "planned_minutes": 45,
+      "activity_seconds": 0,
+      "activity_running_since": null,
+      "set_timer_started_at": null,
+      "set_timer_goal_seconds": null,
+      "set_timer_meters": null,
+      "set_timer_warm_up": 0,
+      "done": 1
+    },
+    {
+      "id": "w3",
+      "workout_id": "w1",
+      "exercise_id": "bench",
+      "position": 1,
+      "rest_seconds": null,
+      "weight_step_grams": null,
+      "prep_seconds": null,
+      "planned_minutes": null,
+      "activity_seconds": 0,
+      "activity_running_since": null,
+      "set_timer_started_at": null,
+      "set_timer_goal_seconds": null,
+      "set_timer_meters": null,
+      "set_timer_warm_up": 0,
+      "done": 1
+    },
+    {
+      "id": "w8",
+      "workout_id": "w7",
+      "exercise_id": "own:g2",
+      "position": 0,
+      "rest_seconds": 60,
+      "weight_step_grams": null,
+      "prep_seconds": 10,
+      "planned_minutes": null,
+      "activity_seconds": 3600,
+      "activity_running_since": null,
+      "set_timer_started_at": null,
+      "set_timer_goal_seconds": null,
+      "set_timer_meters": null,
+      "set_timer_warm_up": 0,
+      "done": 1
+    },
+    {
+      "id": "w9",
+      "workout_id": "w7",
+      "exercise_id": "plank",
+      "position": 1,
+      "rest_seconds": null,
+      "weight_step_grams": null,
+      "prep_seconds": 10,
+      "planned_minutes": null,
+      "activity_seconds": 0,
+      "activity_running_since": null,
+      "set_timer_started_at": null,
+      "set_timer_goal_seconds": null,
+      "set_timer_meters": null,
+      "set_timer_warm_up": 0,
+      "done": 0
+    }
+  ],
+  "workout_set": [
+    {
+      "id": "w10",
+      "workout_item_id": "w8",
+      "position": 0,
+      "warm_up": 0,
+      "weight_grams": null,
+      "reps": null,
+      "seconds": 3600,
+      "meters": null,
+      "logged_at": 1771344000000
+    },
+    {
+      "id": "w11",
+      "workout_item_id": "w9",
+      "position": 0,
+      "warm_up": 0,
+      "weight_grams": null,
+      "reps": null,
+      "seconds": 60,
+      "meters": null,
+      "logged_at": 1771344310000
+    },
+    {
+      "id": "w14",
+      "workout_item_id": "w13",
+      "position": 0,
+      "warm_up": 0,
+      "weight_grams": null,
+      "reps": null,
+      "seconds": 600,
+      "meters": null,
+      "logged_at": 1771398600000
+    },
+    {
+      "id": "w4",
+      "workout_item_id": "w2",
+      "position": 0,
+      "warm_up": 1,
+      "weight_grams": 40000,
+      "reps": 10,
+      "seconds": null,
+      "meters": null,
+      "logged_at": 1771218300000
+    },
+    {
+      "id": "w5",
+      "workout_item_id": "w2",
+      "position": 1,
+      "warm_up": 0,
+      "weight_grams": 60000,
+      "reps": 8,
+      "seconds": null,
+      "meters": null,
+      "logged_at": 1771218480000
+    },
+    {
+      "id": "w6",
+      "workout_item_id": "w3",
+      "position": 0,
+      "warm_up": 0,
+      "weight_grams": 60000,
+      "reps": 8,
+      "seconds": null,
+      "meters": null,
+      "logged_at": 1771218900000
+    }
+  ]
+}
