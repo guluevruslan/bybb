@@ -43,6 +43,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 
 class WorkoutAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
@@ -1201,6 +1202,57 @@ class WorkoutAppTest {
             waitUntil(clock, scene) { state.screen == AppScreen.Workout }
             assertEquals("w1", state.workoutId)
             assertEquals(0, workoutActions.startCalls)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun failedHistoryShowsStartErrorAndFreesStart(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = flow<List<io.github.guluevruslan.bybb.data.HistoryWorkout>> {
+            throw IllegalStateException("history failed")
+        }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+                history = history,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            clickNode(scene, clock, scene.nodeByText("Начать тренировку"))
+            waitUntil(clock, scene) { clock.render(scene).hasMessageBar() }
+            repeat(3) { clock.render(scene) }
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals(AppScreen.Program, state.screen)
+
+            // The button works again after the failure.
+            clickNode(scene, clock, scene.nodeByText("Начать тренировку"))
+            waitUntil(clock, scene) { clock.render(scene).hasMessageBar() }
+            repeat(3) { clock.render(scene) }
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals(AppScreen.Program, state.screen)
         } finally {
             scene.closeFrames()
         }

@@ -34,6 +34,9 @@
             android:exported="false"
             android:foregroundServiceType="health" />
         <receiver
+            android:name=".signal.SignalAlarmReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".reminder.ReminderReceiver"
             android:exported="false" />
         <receiver

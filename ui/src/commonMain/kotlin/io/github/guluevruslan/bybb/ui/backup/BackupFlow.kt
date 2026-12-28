@@ -3,6 +3,9 @@ package io.github.guluevruslan.bybb.ui.backup
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
+import io.github.guluevruslan.bybb.data.backup.BackupUnavailableException
+import io.github.guluevruslan.bybb.data.backup.WorkoutRunningException
+import io.github.guluevruslan.bybb.data.isStorageFailure
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.NotificationAsk
 import kotlinx.coroutines.CancellationException
@@ -16,6 +19,8 @@ data class BackupMessages(
     val saved: String,
     val saveFailed: String,
     val damaged: String,
+    val unavailable: String,
+    val runningWorkout: String,
     val tooNew: String,
     val restored: String,
 )
@@ -127,7 +132,7 @@ class BackupFlow(
             backup.sheet = BackupSheet.NONE
             backup.pendingBytes = null
             backup.clearPassword()
-            showMessage(messages.damaged)
+            showMessage(messages.unavailable)
         }
     }
 
@@ -152,7 +157,7 @@ class BackupFlow(
             backup.sheet = BackupSheet.NONE
             backup.pendingBytes = null
             backup.clearPassword()
-            showMessage(messages.damaged)
+            showMessage(messages.unavailable)
         }
     }
 
@@ -190,12 +195,12 @@ class BackupFlow(
         } catch (error: CancellationException) {
             backup.busy = BackupBusy.NONE
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             backup.busy = BackupBusy.NONE
             backup.sheet = BackupSheet.NONE
             backup.pendingBytes = null
             backup.clearPassword()
-            showMessage(messages.damaged)
+            showMessage(if (isStorageFailure(error)) messages.unavailable else messages.damaged)
             return
         }
         when (result) {
@@ -220,6 +225,13 @@ class BackupFlow(
                 backup.pendingBytes = null
                 backup.clearPassword()
                 showMessage(messages.damaged)
+            }
+            BackupOpen.Unavailable -> {
+                backup.busy = BackupBusy.NONE
+                backup.sheet = BackupSheet.NONE
+                backup.pendingBytes = null
+                backup.clearPassword()
+                showMessage(messages.unavailable)
             }
             BackupOpen.TooNew -> {
                 backup.busy = BackupBusy.NONE
@@ -279,9 +291,9 @@ class BackupFlow(
         } catch (error: CancellationException) {
             backup.busy = BackupBusy.NONE
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             backup.busy = BackupBusy.NONE
-            showMessage(messages.damaged)
+            showMessage(restoreFailureMessage(error))
             false
         }
         if (!restored) return
@@ -301,7 +313,10 @@ class BackupFlow(
      * Finishes a restore that ended while no screen was waiting for its result,
      * for example after the activity was recreated.
      */
-    suspend fun resumeRestore(restored: Boolean) {
+    suspend fun resumeRestore(
+        restored: Boolean,
+        failure: BackupRestoreFailure = BackupRestoreFailure.FAILED,
+    ) {
         if (restored) {
             finishRestore()
             return
@@ -314,7 +329,20 @@ class BackupFlow(
         backup.returnToPreview = false
         backup.sheet = BackupSheet.NONE
         backup.clearPassword()
-        showMessage(messages.damaged)
+        showMessage(restoreFailureMessage(failure))
+    }
+
+    private fun restoreFailureMessage(error: Throwable): String = when (error) {
+        is WorkoutRunningException -> messages.runningWorkout
+        is BackupUnavailableException -> messages.unavailable
+        is BackupRestoreFailedException -> restoreFailureMessage(error.failure)
+        else -> if (isStorageFailure(error)) messages.unavailable else messages.damaged
+    }
+
+    private fun restoreFailureMessage(failure: BackupRestoreFailure): String = when (failure) {
+        BackupRestoreFailure.WORKOUT_RUNNING -> messages.runningWorkout
+        BackupRestoreFailure.UNAVAILABLE -> messages.unavailable
+        BackupRestoreFailure.FAILED -> messages.damaged
     }
 
     private suspend fun finishRestore() {

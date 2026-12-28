@@ -206,6 +206,16 @@ class WorkoutRepository(
         workoutDao.correctWorkoutSet(setId, kind, values, warmUp)
     }
 
+    suspend fun correctSetAndDone(
+        setId: String,
+        kind: SetKind,
+        values: SetValues,
+        warmUp: Boolean,
+        itemId: String,
+    ) {
+        workoutDao.correctWorkoutSetAndDone(setId, kind, values, warmUp, itemId)
+    }
+
     suspend fun deleteSet(setId: String) {
         workoutDao.deleteWorkoutSet(setId)
     }

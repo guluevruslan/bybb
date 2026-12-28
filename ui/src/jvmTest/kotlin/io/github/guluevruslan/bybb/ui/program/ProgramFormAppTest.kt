@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.ui.testing.FakeActions
 import io.github.guluevruslan.bybb.ui.testing.FakeWorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.center
+import io.github.guluevruslan.bybb.ui.testing.clickNode
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.hasMessageBar
@@ -42,6 +43,7 @@ import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.today
 import io.github.guluevruslan.bybb.ui.testing.waitForContent
+import io.github.guluevruslan.bybb.ui.testing.waitUntil
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
@@ -104,6 +106,90 @@ class ProgramFormAppTest {
             assertEquals(flow.value.single().id, state.programId)
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun createFinishesNavigationWhenScreenIsRecreatedWhileWriting(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val gate = CompletableDeferred<Unit>()
+        val actions = FakeActions(flow).apply { createGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val first = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        var saved: Any? = null
+        try {
+            waitForContent(first, clock)
+            clock.click(first, 195f, 492f)
+            clock.settle(first)
+            state.program.name = "Ноги"
+            clock.render(first)
+            clock.click(first, 195f, 795f)
+            assertEquals(1, actions.createCalls)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            // The bundle the activity saves while the create write is in flight.
+            saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            }
+        } finally {
+            first.closeFrames()
+        }
+
+        gate.complete(Unit)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(listOf("Ноги"), actions.created.map { it.name })
+        val createdId = flow.value.single().id
+        assertEquals(createdId, state.programId)
+
+        // The recreated activity restores the old bundle: the form is still there,
+        // and a repeated tap on create opens the same program without a duplicate.
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.NewProgram, restored.screen)
+        assertEquals("Ноги", restored.program.name)
+        val secondClock = Clock()
+        val second = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = restored,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(second, secondClock)
+            repeat(5) { secondClock.render(second) }
+            clickNode(second, secondClock, second.nodeByText("Создать программу"))
+            waitUntil(secondClock, second) { restored.screen == AppScreen.Program }
+            secondClock.settle(second)
+            assertEquals(2, actions.createCalls)
+            assertEquals(1, flow.value.toList().size)
+            assertEquals(listOf("Ноги"), flow.value.map { it.name })
+            assertEquals(createdId, restored.programId)
+            assertEquals(1, actions.created.size)
+            assertFalse(second.nodes().any { it.text() == "Создать программу" })
+        } finally {
+            second.closeFrames()
         }
     }
 

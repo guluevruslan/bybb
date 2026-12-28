@@ -11,6 +11,16 @@ interface WorkoutActions {
     suspend fun cancel(id: String)
     suspend fun logSet(itemId: String, kind: SetKind, values: SetValues, warmUp: Boolean): String
     suspend fun correctSet(setId: String, kind: SetKind, values: SetValues, warmUp: Boolean)
+    suspend fun correctSetAndDone(
+        setId: String,
+        kind: SetKind,
+        values: SetValues,
+        warmUp: Boolean,
+        itemId: String,
+    ) {
+        correctSet(setId, kind, values, warmUp)
+        setDone(itemId, true)
+    }
     suspend fun deleteSet(setId: String)
     suspend fun setDone(itemId: String, done: Boolean)
     suspend fun extendRest(workoutId: String)

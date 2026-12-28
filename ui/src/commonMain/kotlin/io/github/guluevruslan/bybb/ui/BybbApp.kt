@@ -74,6 +74,7 @@ import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.data.latestWorkoutToday
 import io.github.guluevruslan.bybb.data.startWorkoutDecision
+import io.github.guluevruslan.bybb.data.retry.retryOnFailure
 import io.github.guluevruslan.bybb.data.workoutsToday
 import io.github.guluevruslan.bybb.ui.activity.ActivityScreen
 import io.github.guluevruslan.bybb.ui.activity.activityState
@@ -108,10 +109,12 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_damaged
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_finish_first
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_restored
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_saved
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_too_new
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_unavailable
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_marked
 import io.github.guluevruslan.bybb.ui.generated.resources.body_enter_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_measurement_deleted
@@ -233,6 +236,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -250,6 +254,13 @@ private const val LayerSettleNanos = 250_000_000L
 private class PendingAdd(val draft: ItemDraft) {
     val result = CompletableDeferred<String?>()
     var itemId: String? = null
+}
+
+private sealed interface StartResult {
+    data class Open(val id: String) : StartResult
+    data class Started(val id: String) : StartResult
+    data object LimitReached : StartResult
+    data object Repeat : StartResult
 }
 
 @Composable
@@ -387,6 +398,8 @@ fun BybbApp(
             saved = stringResource(Res.string.backup_saved),
             saveFailed = stringResource(Res.string.backup_save_failed),
             damaged = stringResource(Res.string.backup_damaged),
+            unavailable = stringResource(Res.string.backup_unavailable),
+            runningWorkout = stringResource(Res.string.backup_finish_first),
             tooNew = stringResource(Res.string.backup_too_new),
             restored = stringResource(Res.string.backup_restored),
         )
@@ -538,7 +551,7 @@ fun BybbApp(
         // While finish() is in flight the running workout may leave the flow
         // before the summary opens: keep showing the last known workout and do
         // not leave it just because the workout is gone.
-        var finishingWorkout by remember { mutableStateOf(false) }
+        val finishingWorkout = remember { BusyFlag() }
         var finishingWorkoutId by remember { mutableStateOf<String?>(null) }
 
         val summaryId = state.summaryWorkoutId
@@ -559,12 +572,13 @@ fun BybbApp(
             bestBefore(id).collect { summaryBest.value = it }
         }
 
-        val historyLoaded = remember(history) { CompletableDeferred<Unit>() }
         val historyFlowState = remember(history) { mutableStateOf<List<HistoryWorkout>?>(null) }
         LaunchedEffect(history) {
-            history.collect {
-                historyFlowState.value = it
-                historyLoaded.complete(Unit)
+            retryOnFailure { succeeded ->
+                history.collect {
+                    historyFlowState.value = it
+                    succeeded()
+                }
             }
         }
         // A deleted workout is hidden from History until the history flow drops it,
@@ -874,7 +888,10 @@ fun BybbApp(
                     BackupOrphan.SaveFailed -> backupFlow.resumeSave(saved = false)
                     is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
                     BackupOrphan.Restored -> backupFlow.resumeRestore(restored = true)
-                    BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(restored = false)
+                    is BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(
+                        restored = false,
+                        failure = orphan.failure,
+                    )
                 }
             }
         }
@@ -895,11 +912,11 @@ fun BybbApp(
         LaunchedEffect(locked) {
             if (locked) focusManager.clearFocus(force = true)
         }
-        var creating by remember { mutableStateOf(false) }
+        val creating = remember { BusyFlag() }
         var creatingOwn by remember { mutableStateOf(false) }
-        var savingEdit by remember { mutableStateOf(false) }
-        var savingSchedule by remember { mutableStateOf(false) }
-        var startingWorkout by remember { mutableStateOf(false) }
+        val savingEdit = remember { BusyFlag() }
+        val savingSchedule = remember { BusyFlag() }
+        val startingWorkout = remember { BusyFlag() }
         val logBusy = remember { BusyFlag() }
         var activityLogBusy by remember { mutableStateOf(false) }
         val restBusy = remember { BusyFlag() }
@@ -1281,43 +1298,42 @@ fun BybbApp(
         }
 
         fun launchStart(programId: String, checkDay: Boolean) {
-            if (!startingWorkout) {
-                startingWorkout = true
-                scope.launch {
-                    try {
-                        if (checkDay) {
-                            val running = workoutValue.value
-                            if (running != null) {
-                                state.openWorkout(running.id)
-                                return@launch
-                            }
-                            historyLoaded.await()
-                            val loaded = historyFlowState.value.orEmpty()
+            writeRunner.launch(
+                busy = startingWorkout,
+                onError = { showMessage(startFailed) },
+                write = {
+                    if (!checkDay) {
+                        StartResult.Started(workoutActions.start(programId))
+                    } else {
+                        val running = workoutValue.value
+                        if (running != null) {
+                            StartResult.Open(running.id)
+                        } else {
+                            val loaded = historyFlowState.value
+                                ?: history.first().also { historyFlowState.value = it }
                             val deleted = deletedWorkouts.keys.toSet()
                             when (startWorkoutDecision(loaded, today, programId, deleted)) {
-                                StartWorkoutDecision.LIMIT_REACHED -> {
-                                    showMessage(dailyLimitReached)
-                                    return@launch
-                                }
-                                StartWorkoutDecision.REPEAT_PROGRAM -> {
-                                    state.showRepeatWorkout(programId)
-                                    return@launch
-                                }
-                                StartWorkoutDecision.START -> Unit
+                                StartWorkoutDecision.LIMIT_REACHED -> StartResult.LimitReached
+                                StartWorkoutDecision.REPEAT_PROGRAM -> StartResult.Repeat
+                                StartWorkoutDecision.START -> StartResult.Started(
+                                    workoutActions.start(programId),
+                                )
                             }
                         }
-                        val newId = workoutActions.start(programId)
-                        state.openWorkout(newId)
-                        markWorkoutPending(newId)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        showMessage(startFailed)
-                    } finally {
-                        startingWorkout = false
                     }
-                }
-            }
+                },
+                after = { result ->
+                    when (result) {
+                        is StartResult.Open -> state.openWorkout(result.id)
+                        is StartResult.Started -> {
+                            state.openWorkout(result.id)
+                            markWorkoutPending(result.id)
+                        }
+                        StartResult.LimitReached -> showMessage(dailyLimitReached)
+                        StartResult.Repeat -> state.showRepeatWorkout(programId)
+                    }
+                },
+            )
         }
 
         fun startWorkout(programId: String) {
@@ -1352,17 +1368,7 @@ fun BybbApp(
 
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
             val id = state.programId ?: return
-            scope.launch {
-                try {
-                    writes.withLock {
-                        actions.changeItems(id, change)
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                }
-            }
+            writeRunner.launch(write = { actions.changeItems(id, change) })
         }
 
         fun removeItem(exerciseId: String) {
@@ -1373,71 +1379,56 @@ fun BybbApp(
         // checks once more that no set exists (a pending or writing one counts),
         // and then cancels nothing.
         fun cancelWorkout(id: String, guardSets: Boolean) {
-            if (finishingWorkout) return
-            finishingWorkout = true
-            scope.launch {
-                try {
-                    var cancelled = false
-                    writes.withLock {
-                        val deliveredWorkout = workoutValue.value?.takeIf { it.id == id }
-                        val delivered = deliveredWorkout
-                            ?.items
-                            ?.any { it.sets.isNotEmpty() } == true
-                        val timerCounted = deliveredWorkout
-                            ?.items
-                            ?.any { item ->
-                                val timer = item.timer
-                                timer != null && timer.elapsedSeconds(now()) >= 1
-                            } == true
-                        val activityCounted = deliveredWorkout
-                            ?.items
-                            ?.any { item ->
-                                val entry = library?.byId(item.exerciseId) ?: return@any false
-                                if (entry.section != CatalogSection.ACTIVITY) return@any false
-                                val sets = pendingWorkout.effective(item)
-                                activityUnloggedSeconds(item, sets, now()) >= 1
-                            } == true
-                        val pending = pendingWorkout.anyPending
-                        if (
-                            !guardSets ||
-                            !(delivered || pending || logBusy.on || activityLogBusy || timerCounted || activityCounted)
-                        ) {
-                            workoutActions.cancel(id)
-                            cancelled = true
-                        }
+            writeRunner.launch(
+                busy = finishingWorkout,
+                write = {
+                    val deliveredWorkout = workoutValue.value?.takeIf { it.id == id }
+                    val delivered = deliveredWorkout
+                        ?.items
+                        ?.any { it.sets.isNotEmpty() } == true
+                    val timerCounted = deliveredWorkout
+                        ?.items
+                        ?.any { item ->
+                            val timer = item.timer
+                            timer != null && timer.elapsedSeconds(now()) >= 1
+                        } == true
+                    val activityCounted = deliveredWorkout
+                        ?.items
+                        ?.any { item ->
+                            val entry = library?.byId(item.exerciseId) ?: return@any false
+                            if (entry.section != CatalogSection.ACTIVITY) return@any false
+                            val sets = pendingWorkout.effective(item)
+                            activityUnloggedSeconds(item, sets, now()) >= 1
+                        } == true
+                    val pending = pendingWorkout.anyPending
+                    if (
+                        !guardSets ||
+                        !(delivered || pending || logBusy.on || activityLogBusy || timerCounted || activityCounted)
+                    ) {
+                        workoutActions.cancel(id)
+                        true
+                    } else {
+                        false
                     }
+                },
+                after = { cancelled ->
                     if (cancelled) {
                         state.leaveWorkout(id)
                         showMessage(workoutCancelled)
                     }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    finishingWorkout = false
-                }
-            }
+                },
+            )
         }
 
         fun finishWorkout(id: String) {
-            if (!finishingWorkout) {
-                finishingWorkout = true
-                finishingWorkoutId = id
-                scope.launch {
-                    try {
-                        workoutActions.finish(id)
-                        state.openSummary(id)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        showMessage(saveChangesFailed)
-                    } finally {
-                        finishingWorkout = false
-                        finishingWorkoutId = null
-                    }
-                }
-            }
+            if (finishingWorkout.on) return
+            finishingWorkoutId = id
+            writeRunner.launch(
+                busy = finishingWorkout,
+                write = { workoutActions.finish(id) },
+                after = { state.openSummary(id) },
+                onEnd = { finishingWorkoutId = null },
+            )
         }
 
         fun deleteFinishedWorkout(id: String) {
@@ -1540,83 +1531,58 @@ fun BybbApp(
             ) {
             if (programList != null && library != null && workoutReady) {
                 fun createProgram() {
-                    if (!creating) {
-                        creating = true
-                        val draftId = state.program.id
-                        val draft = NewProgram(
-                            name = state.program.name.trim(),
-                            color = state.program.color,
-                            schedule = state.program.schedule.toSchedule(),
-                            items = state.program.items.map { it.toProgramItem() },
-                            notifyDuring = state.program.notifyDuring,
-                            figure = state.program.figure,
-                        )
-                        scope.launch {
-                            try {
-                                val newId = actions.create(draft)
-                                state.finishNewProgram(draftId, newId)
-                                if (state.programId == newId) markPending(newId)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                showMessage(saveFailed)
-                            } finally {
-                                creating = false
-                            }
-                        }
-                    }
+                    if (creating.on) return
+                    val draftId = state.program.id
+                    val draft = NewProgram(
+                        id = state.program.newProgramId,
+                        name = state.program.name.trim(),
+                        color = state.program.color,
+                        schedule = state.program.schedule.toSchedule(),
+                        items = state.program.items.map { it.toProgramItem() },
+                        notifyDuring = state.program.notifyDuring,
+                        figure = state.program.figure,
+                    )
+                    writeRunner.launch(
+                        busy = creating,
+                        onError = { showMessage(saveFailed) },
+                        write = { actions.create(draft) },
+                        after = { newId ->
+                            state.finishNewProgram(draftId, newId)
+                            if (state.programId == newId) markPending(newId)
+                        },
+                    )
                 }
 
                 fun saveProgram(program: Program) {
-                    if (!savingEdit) {
-                        savingEdit = true
-                        val draftId = state.program.id
-                        val id = program.id
-                        val name = state.program.name.trim()
-                        val color = state.program.color
-                        val drafts = state.program.items
-                        val notifyDuring = state.program.notifyDuring
-                        val figure = state.program.figure
-                        scope.launch {
-                            try {
-                                writes.withLock {
-                                    actions.change(id, name, color) { it.withDrafts(drafts, library) }
-                                    actions.setFigure(id, figure)
-                                    actions.setNotifyDuring(id, notifyDuring)
-                                }
-                                state.finishEditProgram(draftId)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                showMessage(saveChangesFailed)
-                            } finally {
-                                savingEdit = false
+                    if (savingEdit.on) return
+                    val draftId = state.program.id
+                    val id = program.id
+                    val name = state.program.name.trim()
+                    val color = state.program.color
+                    val drafts = state.program.items
+                    val notifyDuring = state.program.notifyDuring
+                    val figure = state.program.figure
+                    writeRunner.launch(
+                        busy = savingEdit,
+                        write = {
+                            actions.save(id, name, color, figure, notifyDuring) {
+                                it.withDrafts(drafts, library)
                             }
-                        }
-                    }
+                        },
+                        after = { state.finishEditProgram(draftId) },
+                    )
                 }
 
                 fun saveSchedule(program: Program) {
-                    if (!savingSchedule) {
-                        savingSchedule = true
-                        val token = state.scheduleEdit.id
-                        val id = program.id
-                        val schedule = state.scheduleEdit.draft.toSchedule()
-                        scope.launch {
-                            try {
-                                writes.withLock {
-                                    actions.setSchedule(id, schedule)
-                                }
-                                state.finishSchedule(token)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                showMessage(saveChangesFailed)
-                            } finally {
-                                savingSchedule = false
-                            }
-                        }
-                    }
+                    if (savingSchedule.on) return
+                    val token = state.scheduleEdit.id
+                    val id = program.id
+                    val schedule = state.scheduleEdit.draft.toSchedule()
+                    writeRunner.launch(
+                        busy = savingSchedule,
+                        write = { actions.setSchedule(id, schedule) },
+                        after = { state.finishSchedule(token) },
+                    )
                 }
 
                 Box(

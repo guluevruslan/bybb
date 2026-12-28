@@ -18,6 +18,9 @@ import platform.posix.readdir
 import platform.posix.rename
 import platform.posix.unlink
 
+/** A file operation of [IosBackupFiles] failed. */
+class IosFileException(message: String) : Exception(message)
+
 /** [BackupFiles] on iOS using the POSIX file API. */
 @OptIn(ExperimentalForeignApi::class)
 class IosBackupFiles(private val folder: String) : BackupFiles {
@@ -53,19 +56,19 @@ class IosBackupFiles(private val folder: String) : BackupFiles {
             val read = buffer.usePinned { pinned ->
                 fread(pinned.addressOf(0), 1UL, count.toULong(), file)
             }.toInt()
-            if (read < 0 || ferror(file) != 0) throw IllegalStateException("Cannot read $path")
+            if (read < 0 || ferror(file) != 0) throw IosFileException("Cannot read $path")
             return buffer.copyOf(read)
         } catch (error: Throwable) {
             failed = error
             throw error
         } finally {
             val closed = fclose(file)
-            if (failed == null && closed != 0) throw IllegalStateException("Cannot read $path")
+            if (failed == null && closed != 0) throw IosFileException("Cannot read $path")
         }
     }
 
     override fun write(path: String, bytes: ByteArray) {
-        val file = fopen(path, "wb") ?: throw IllegalStateException("Cannot write $path")
+        val file = fopen(path, "wb") ?: throw IosFileException("Cannot write $path")
         var failed: Throwable? = null
         try {
             var offset = 0
@@ -78,7 +81,7 @@ class IosBackupFiles(private val folder: String) : BackupFiles {
                         file,
                     )
                 }.toInt()
-                if (written <= 0) throw IllegalStateException("Cannot write $path")
+                if (written <= 0) throw IosFileException("Cannot write $path")
                 offset += written
             }
         } catch (error: Throwable) {
@@ -86,15 +89,15 @@ class IosBackupFiles(private val folder: String) : BackupFiles {
             throw error
         } finally {
             val closed = fclose(file)
-            if (failed == null && closed != 0) throw IllegalStateException("Cannot write $path")
+            if (failed == null && closed != 0) throw IosFileException("Cannot write $path")
         }
     }
 
     override fun copy(from: String, to: String) {
-        val input = fopen(from, "rb") ?: throw IllegalStateException("Cannot read $from")
+        val input = fopen(from, "rb") ?: throw IosFileException("Cannot read $from")
         var inputFailed: Throwable? = null
         try {
-            val output = fopen(to, "wb") ?: throw IllegalStateException("Cannot write $to")
+            val output = fopen(to, "wb") ?: throw IosFileException("Cannot write $to")
             var outputFailed: Throwable? = null
             try {
                 val buffer = ByteArray(BUFFER_SIZE)
@@ -113,18 +116,18 @@ class IosBackupFiles(private val folder: String) : BackupFiles {
                                 output,
                             )
                         }.toInt()
-                        if (written <= 0) throw IllegalStateException("Cannot write $to")
+                        if (written <= 0) throw IosFileException("Cannot write $to")
                         offset += written
                     }
                 }
-                if (ferror(input) != 0) throw IllegalStateException("Cannot read $from")
+                if (ferror(input) != 0) throw IosFileException("Cannot read $from")
             } catch (error: Throwable) {
                 outputFailed = error
                 throw error
             } finally {
                 val closed = fclose(output)
                 if (outputFailed == null && closed != 0) {
-                    throw IllegalStateException("Cannot write $to")
+                    throw IosFileException("Cannot write $to")
                 }
             }
         } catch (error: Throwable) {
@@ -132,12 +135,12 @@ class IosBackupFiles(private val folder: String) : BackupFiles {
             throw error
         } finally {
             val closed = fclose(input)
-            if (inputFailed == null && closed != 0) throw IllegalStateException("Cannot read $from")
+            if (inputFailed == null && closed != 0) throw IosFileException("Cannot read $from")
         }
     }
 
     override fun move(from: String, to: String) {
-        if (rename(from, to) != 0) throw IllegalStateException("Cannot move $from to $to")
+        if (rename(from, to) != 0) throw IosFileException("Cannot move $from to $to")
     }
 
     override fun delete(path: String) {

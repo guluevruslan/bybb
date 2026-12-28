@@ -23,6 +23,7 @@ class ReminderReceiver : BroadcastReceiver() {
             timeoutMillis = RECEIVER_TIMEOUT_MILLIS,
             onFinished = { pending.finish() },
         ) {
+            if (!app.awaitDatabase()) return@launchReceiverWork
             val reminders = app.reminders
             when (action) {
                 ReminderNotifications.ACTION_CHECK -> reminders.check()

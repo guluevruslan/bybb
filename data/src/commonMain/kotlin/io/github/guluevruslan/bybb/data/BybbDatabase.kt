@@ -70,4 +70,5 @@ expect object BybbDatabaseConstructor : RoomDatabaseConstructor<BybbDatabase> {
 /** Applies the settings shared by every live and backup database builder. */
 fun RoomDatabase.Builder<BybbDatabase>.configured(): RoomDatabase.Builder<BybbDatabase> =
     setDriver(BundledSQLiteDriver())
+        .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
         .addMigrations(Migration1To2)

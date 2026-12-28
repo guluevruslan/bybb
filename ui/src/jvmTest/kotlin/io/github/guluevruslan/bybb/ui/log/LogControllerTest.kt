@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -124,6 +125,17 @@ class LogControllerTest {
         override suspend fun deleteSet(setId: String) {
             calls += "deleteSet:$setId"
             pause()
+        }
+
+        override suspend fun correctSetAndDone(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+            itemId: String,
+        ) {
+            correctSet(setId, kind, values, warmUp)
+            setDone(itemId, true)
         }
 
         override suspend fun skipRest(workoutId: String) {
@@ -603,6 +615,105 @@ class LogControllerTest {
             assertEquals(emptyList(), actions.calls)
             assertEquals(emptyList(), pending.sets["i1"].orEmpty())
             assertEquals(draftAfterStop, state.log)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun finishWithChangedEarlierCorrectionWritesCorrectionAndDone() {
+        runTest {
+            val stored = set("s1", weightGrams = 50_000, reps = 8)
+            val workoutItem = item(sets = listOf(stored))
+            val pending = PendingWorkout()
+            val base = draft()
+            val correcting = base.startCorrection(stored)
+                .copy(values = SetValues(weightGrams = 62_500, reps = 5))
+            assertTrue(correcting.changed)
+            assertFalse(correcting.correction!!.afterStop)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+            val session = LogSession("")
+
+            controller.finish(target(workoutItem, pending), session)
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(
+                    "correctSet:s1:WEIGHT_REPS:SetValues(weightGrams=62500, reps=5, seconds=null, meters=null):false",
+                    "setDone:i1:true",
+                ),
+                actions.calls,
+            )
+            val corrected = WorkoutSet("s1", SetValues(weightGrams = 62_500, reps = 5), false)
+            assertEquals(listOf(corrected), pending.sets["i1"])
+            assertNull(state.log)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun finishWithInvalidCorrectionKeepsPageOpenAndWritesNothing() {
+        runTest {
+            val stored = set("s1", weightGrams = 50_000, reps = 8)
+            val workoutItem = item(sets = listOf(stored))
+            val pending = PendingWorkout()
+            val base = draft()
+            val correcting = base.startCorrection(stored)
+                .copy(values = SetValues(weightGrams = 50_000, reps = 0))
+            val problem = assertNotNull(correcting.problem)
+            assertFalse(correcting.changed)
+            val state = openState(correcting, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+            val session = LogSession("")
+
+            controller.finish(target(workoutItem, pending), session)
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), actions.calls)
+            assertEquals(problem, state.log?.field)
+            assertEquals(correcting.open(problem), state.log)
+            assertFalse(busy.on)
+
+            controller.finish(target(workoutItem, pending), session)
+            advanceUntilIdle()
+
+            assertEquals(emptyList(), actions.calls)
+            assertEquals(problem, state.log?.field)
+            assertEquals(correcting.open(problem), state.log)
+            assertFalse(busy.on)
+        }
+    }
+
+    @Test
+    fun finishWithInvalidDraftAndNoCorrectionWritesDoneAndCloses() {
+        runTest {
+            val stored = set("s1", weightGrams = 50_000, reps = 8)
+            val workoutItem = item(sets = listOf(stored))
+            val pending = PendingWorkout()
+            val base = draft(values = SetValues(weightGrams = 60_000, reps = 0))
+            val problem = assertNotNull(base.problem)
+            assertNull(base.correction)
+            val state = openState(base, workoutItem)
+            val actions = FakeActions()
+            val shown = mutableListOf<String>()
+            val busy = BusyFlag()
+            val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+            val controller = controller(state, pending, actions, scope, shown, busy)
+            val session = LogSession("")
+
+            controller.finish(target(workoutItem, pending), session)
+            advanceUntilIdle()
+
+            assertEquals(listOf("setDone:i1:true"), actions.calls)
+            assertNull(state.log)
             assertFalse(busy.on)
         }
     }

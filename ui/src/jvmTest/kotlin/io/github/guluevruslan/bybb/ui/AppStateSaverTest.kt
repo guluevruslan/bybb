@@ -129,6 +129,7 @@ class AppStateSaverTest {
                     ownStep = "1,25",
                     prepSeconds = 25,
                     minutes = 60,
+                    restBeforeOff = 45,
                     unit = WeightUnit.LB,
                     storedStepGrams = 1500,
                 ),
@@ -473,6 +474,54 @@ class AppStateSaverTest {
             ),
             saved.keys,
         )
+    }
+
+    @Test
+    fun itemRestBeforeOffRoundTrips() {
+        val state = AppState(
+            screens = listOf(AppScreen.Home),
+            colorSheet = false,
+            query = "",
+            section = CatalogSection.EXERCISE,
+            group = PickerGroup.ALL,
+            itemSheet = ItemSheetState(
+                draft = ItemDraft(
+                    exerciseId = "i1",
+                    kind = ItemKind.WEIGHT,
+                    restSeconds = 0,
+                    restBeforeOff = 60,
+                ),
+                isNew = true,
+                restOpen = false,
+            ),
+        )
+        val restored = restore(assertNotNull(save(state)))
+        val draft = assertNotNull(restored.itemSheet.draft)
+        assertEquals(0, draft.restSeconds)
+        assertEquals(60, draft.restBeforeOff)
+    }
+
+    @Test
+    fun newProgramIdRoundTripsAndOldBundleGetsAFreshOne() {
+        val state = AppState().apply {
+            openNewProgram()
+            program.name = "Ноги"
+        }
+        val id = state.program.newProgramId
+        val saved = assertNotNull(save(state)) as HashMap<*, *>
+        val restored = restore(saved)
+        assertEquals(id, restored.program.newProgramId)
+        assertEquals(AppScreen.NewProgram, restored.screen)
+
+        @Suppress("UNCHECKED_CAST")
+        val form = HashMap(assertNotNull(saved["programForm"]) as Map<String, Any>)
+        form.remove("newProgramId")
+        val older = HashMap(saved).also { it["programForm"] = form }
+        val fromOld = restore(older)
+        assertEquals(AppScreen.NewProgram, fromOld.screen)
+        assertEquals("Ноги", fromOld.program.name)
+        assertTrue(fromOld.program.newProgramId.isNotBlank())
+        assertTrue(id != fromOld.program.newProgramId)
     }
 
     @Test

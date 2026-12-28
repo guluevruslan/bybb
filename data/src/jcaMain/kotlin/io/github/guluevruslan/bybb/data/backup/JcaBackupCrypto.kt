@@ -16,8 +16,11 @@ class JcaBackupCrypto : BackupCrypto {
     override fun randomBytes(size: Int): ByteArray =
         ByteArray(size).also { random.nextBytes(it) }
 
+    override fun normalizePassword(password: String): String =
+        Normalizer.normalize(password, Normalizer.Form.NFC)
+
     override fun deriveKey(password: String, salt: ByteArray, iterations: Int): ByteArray {
-        val normalized = Normalizer.normalize(password, Normalizer.Form.NFC)
+        val normalized = normalizePassword(password)
         val spec = PBEKeySpec(normalized.toCharArray(), salt, iterations, KEY_BITS)
         try {
             return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")

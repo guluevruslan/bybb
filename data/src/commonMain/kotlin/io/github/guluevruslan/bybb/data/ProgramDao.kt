@@ -39,6 +39,7 @@ interface ProgramDao {
         monthDays: List<ProgramMonthDayEntity>,
         items: List<ProgramItemEntity>,
     ) {
+        if (byId(program.id) != null) return
         val position = (minPosition() ?: 1) - 1
         insert(program.copy(position = position))
         if (weekdays.isNotEmpty()) {
@@ -85,6 +86,58 @@ interface ProgramDao {
         val keptIds = items.map { it.id }.toSet()
         stored.values.filter { it.id !in keptIds }.forEach { deleteItem(it) }
         update(existing.copy(name = name, color = color))
+        if (toUpdate.isNotEmpty()) {
+            updateItems(toUpdate)
+        }
+        if (toInsert.isNotEmpty()) {
+            insertItems(toInsert)
+        }
+    }
+
+    @Transaction
+    suspend fun save(
+        id: String,
+        name: String,
+        color: Int,
+        figure: String?,
+        notifyDuring: Boolean?,
+        newItemId: () -> String,
+        change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
+    ) {
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        val current = itemsNow(id)
+        val items = change(current)
+        val stored = current.associateBy { it.id }
+        val seenStored = mutableSetOf<String>()
+        val toUpdate = mutableListOf<ProgramItemEntity>()
+        val toInsert = mutableListOf<ProgramItemEntity>()
+        items.forEachIndexed { index, item ->
+            val isStored = item.id in stored
+            if (isStored && !seenStored.add(item.id)) {
+                throw IllegalArgumentException("Repeated item id ${item.id}")
+            }
+            val entity = ProgramItemEntity(
+                id = if (isStored) item.id else newItemId(),
+                programId = id,
+                exerciseId = item.exerciseId,
+                position = index,
+                restSeconds = item.restSeconds,
+                weightStepGrams = item.weightStepGrams,
+                prepSeconds = item.prepSeconds,
+                plannedMinutes = item.plannedMinutes,
+            )
+            if (isStored) toUpdate.add(entity) else toInsert.add(entity)
+        }
+        val keptIds = items.map { it.id }.toSet()
+        stored.values.filter { it.id !in keptIds }.forEach { deleteItem(it) }
+        update(
+            existing.copy(
+                name = name,
+                color = color,
+                figure = figure,
+                notifyDuring = notifyDuring,
+            ),
+        )
         if (toUpdate.isNotEmpty()) {
             updateItems(toUpdate)
         }

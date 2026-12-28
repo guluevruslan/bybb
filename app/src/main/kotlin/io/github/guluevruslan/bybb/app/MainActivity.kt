@@ -21,6 +21,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,8 +57,12 @@ import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.rememberAppState
+import io.github.guluevruslan.bybb.ui.start.StartFailure
+import io.github.guluevruslan.bybb.ui.start.StartScreen
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlin.time.Clock
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -99,6 +104,7 @@ class MainActivity : ComponentActivity() {
         if (granted) {
             val app = application as BybbApplication
             lifecycleScope.launch {
+                if (!app.awaitDatabase()) return@launch
                 val workout = app.workouts.running.first()
                 val notifications = app.settings.notifications.first()
                 startServiceIfSignals(
@@ -130,6 +136,44 @@ class MainActivity : ComponentActivity() {
         applyRecentsProtection(lockController.choice != AppLockChoice.OFF)
         setContent {
             val app = application as BybbApplication
+            val startState by app.startState.collectAsState()
+            var startWaiting by remember { mutableStateOf(false) }
+            LaunchedEffect(startState) {
+                if (startState is AppStartState.Loading) {
+                    startWaiting = false
+                    delay(START_WAITING_DELAY_MILLIS)
+                    startWaiting = true
+                } else {
+                    startWaiting = false
+                }
+            }
+            when (val openState = startState) {
+                is AppStartState.Loading -> {
+                    BybbTheme(dark = isSystemInDarkTheme()) {
+                        StartScreen(
+                            failure = null,
+                            waiting = startWaiting,
+                            onRetry = app::retryDatabaseOpen,
+                        )
+                    }
+                    return@setContent
+                }
+                is AppStartState.Failed -> {
+                    BybbTheme(dark = isSystemInDarkTheme()) {
+                        StartScreen(
+                            failure = if (openState.noSpace) {
+                                StartFailure.NO_SPACE
+                            } else {
+                                StartFailure.OTHER
+                            },
+                            waiting = false,
+                            onRetry = app::retryDatabaseOpen,
+                        )
+                    }
+                    return@setContent
+                }
+                AppStartState.Ready -> Unit
+            }
             var loadedSettings by remember { mutableStateOf<AppSettings?>(null) }
             LaunchedEffect(Unit) {
                 app.settings.settings.collect { loadedSettings = it }
@@ -220,7 +264,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (values.isNotEmpty()) {
                             val day = write.bodyDay ?: app.todayDate()
-                            app.body.save(day, values, day)
+                            app.body.save(day, values, app.todayDate())
                         }
                     },
                 )
@@ -365,6 +409,7 @@ class MainActivity : ComponentActivity() {
         app.onActivityStarted()
         signalJob?.cancel()
         signalJob = lifecycleScope.launch {
+            if (!app.awaitDatabase()) return@launch
             combine(
                 app.workouts.running,
                 app.settings.notifications,
@@ -412,6 +457,7 @@ class MainActivity : ComponentActivity() {
         val app = application as BybbApplication
         app.onActivityStopped()
         app.scope.launch {
+            if (!app.awaitDatabase()) return@launch
             val notifications = app.settings.notifications.first()
             val duringWorkoutOn = duringWorkoutAllowed(
                 notifications,
@@ -433,7 +479,10 @@ class MainActivity : ComponentActivity() {
         if (allowed != exactAlarmsAllowed) {
             exactAlarmsAllowed = allowed
             val app = application as BybbApplication
-            lifecycleScope.launch { app.intakeReminders.check() }
+            lifecycleScope.launch {
+                if (!app.awaitDatabase()) return@launch
+                app.intakeReminders.check()
+            }
         }
     }
 
@@ -494,6 +543,7 @@ class MainActivity : ComponentActivity() {
             if (!hasNotificationsPermission()) {
                 val app = application as BybbApplication
                 notificationRequestJob = lifecycleScope.launch {
+                    if (!app.awaitDatabase()) return@launch
                     val requested = app.settings.notificationPermissionRequested()
                     val canAsk = !requested ||
                         shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
@@ -568,3 +618,5 @@ class MainActivity : ComponentActivity() {
 
 private fun currentDate(): LocalDate =
     Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+private const val START_WAITING_DELAY_MILLIS = 300L

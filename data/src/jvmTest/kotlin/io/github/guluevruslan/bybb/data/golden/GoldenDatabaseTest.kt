@@ -24,6 +24,7 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
+import io.github.guluevruslan.bybb.data.DATABASE_VERSION
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.FoodRepository
@@ -163,6 +164,17 @@ class GoldenDatabaseTest {
         if (raw == null || raw == "once") return ReminderMode.Once
         val minutes = raw.toIntOrNull() ?: return ReminderMode.Once
         return runCatching { ReminderMode.Repeat(minutes) }.getOrDefault(ReminderMode.Once)
+    }
+
+    @Test
+    fun goldenFolderOfCurrentVersionExists() {
+        val dir = File(goldenRoot, "v$DATABASE_VERSION")
+        for (name in listOf("database.db", "expected.json", "backup-plain.bybb", "backup-password.bybb")) {
+            assertTrue(
+                File(dir, name).isFile,
+                "Missing golden file v$DATABASE_VERSION/$name",
+            )
+        }
     }
 
     @Test

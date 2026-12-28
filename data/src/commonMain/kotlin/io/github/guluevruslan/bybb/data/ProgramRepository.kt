@@ -40,6 +40,8 @@ data class NewProgram(
     val items: List<ProgramItem>,
     val notifyDuring: Boolean? = null,
     val figure: String? = null,
+    /** The id chosen by the form, so a repeated save finds the program already created. */
+    val id: String? = null,
 )
 
 class ProgramRepository(
@@ -65,7 +67,7 @@ class ProgramRepository(
 
     suspend fun create(new: NewProgram): String {
         val name = cleanName(new.name)
-        val id = newId()
+        val id = new.id ?: newId()
         val columns = scheduleColumns(new.schedule)
         val program = ProgramEntity(
             id = id,
@@ -127,6 +129,27 @@ class ProgramRepository(
     ) {
         val cleaned = cleanName(name)
         programDao.change(id, cleaned, color.rgb, { newId() }) { entities ->
+            change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
+        }
+    }
+
+    suspend fun save(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        figure: String?,
+        notifyDuring: Boolean?,
+        change: (List<ProgramItem>) -> List<ProgramItem>,
+    ) {
+        val cleaned = cleanName(name)
+        programDao.save(
+            id = id,
+            name = cleaned,
+            color = color.rgb,
+            figure = figure,
+            notifyDuring = notifyDuring,
+            newItemId = { newId() },
+        ) { entities ->
             change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
         }
     }
