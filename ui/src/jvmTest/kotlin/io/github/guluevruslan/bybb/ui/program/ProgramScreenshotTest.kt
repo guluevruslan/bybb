@@ -28,6 +28,7 @@ import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -200,7 +201,7 @@ class ProgramScreenshotTest {
         var frame: Long = FRAME_NANO
 
         fun clickNode(node: SemanticsNode) {
-            val center = node.center()
+            val center = unclippedBounds(node).center
             scene.click(center.x, center.y) { it.frame(frame) }
             repeat(2) {
                 frame += 50_000_000L
@@ -231,35 +232,84 @@ class ProgramScreenshotTest {
             }
         }
 
+        private fun nextFrame() {
+            frame += 16_000_000L
+            scene.frame(frame)
+        }
+
+        private fun settle() {
+            repeat(10) { nextFrame() }
+        }
+
+        private fun laidOut(node: SemanticsNode): Boolean =
+            node.size.width > 0 && node.size.height > 0
+
+        private fun unclippedBounds(node: SemanticsNode): Rect {
+            val position = node.positionInRoot
+            return Rect(
+                position.x,
+                position.y,
+                position.x + node.size.width,
+                position.y + node.size.height,
+            )
+        }
+
+        private fun isInside(node: SemanticsNode, area: Rect): Boolean {
+            val bounds = unclippedBounds(node)
+            return bounds.width > 0f && bounds.height > 0f &&
+                bounds.top >= area.top && bounds.bottom <= area.bottom &&
+                bounds.left >= area.left && bounds.right <= area.right
+        }
+
+        private fun scrollValue(): Float? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config && laidOut(it)
+            }?.config?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+
+        private fun settleScroll(text: String) {
+            var previous: Any? = null
+            repeat(120) {
+                nextFrame()
+                val node = scene.nodes().firstOrNull { text in it.text() && laidOut(it) }
+                val current: Any = if (node != null) {
+                    unclippedBounds(node)
+                } else {
+                    scrollValue() ?: return
+                }
+                if (current == previous) return
+                previous = current
+            }
+        }
+
         private fun scrollToText(text: String): SemanticsNode {
-            repeat(200) {
+            repeat(120) {
                 val viewport = scrollableBounds()
                 val node = scene.nodes().firstOrNull {
-                    text in it.text() && it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+                    text in it.text() && laidOut(it)
                 }
-                if (node != null &&
-                    node.boundsInRoot.top >= viewport.top &&
-                    node.boundsInRoot.bottom <= viewport.bottom
-                ) {
+                if (node != null && isInside(node, viewport)) {
+                    settle()
                     return node
                 }
-                val direction = if (node != null && node.boundsInRoot.top < viewport.top) -10f else 10f
+                val direction = if (node != null && node.positionInRoot.y < viewport.top) -10f else 10f
                 val center = viewport.center
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
                     position = Offset(center.x, center.y),
                     scrollDelta = Offset(0f, direction),
                 )
-                scene.frame(frame)
+                settleScroll(text)
             }
-            return scene.nodes().first { text in it.text() }
+            error("Text was not scrolled into view: $text")
         }
 
-        private fun scrollableBounds(): Rect =
-            scene.nodes().first {
+        private fun scrollableBounds(): Rect {
+            val node = scene.nodes().first {
                 SemanticsProperties.VerticalScrollAxisRange in it.config &&
                     it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
-            }.boundsInRoot
+            }
+            return unclippedBounds(node)
+        }
     }
 
     private fun screenScene(
