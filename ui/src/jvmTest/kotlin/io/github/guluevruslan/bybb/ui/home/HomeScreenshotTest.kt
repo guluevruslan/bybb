@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.HomeScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
@@ -120,15 +121,7 @@ class HomeScreenshotTest {
 
     @Composable
     private fun HomeContent(state: HomeState) {
-        HomeScreen(
-            state = state,
-            onResume = {},
-            onCreate = {},
-            onRestore = {},
-            onProgram = {},
-            onStart = {},
-            onHistory = {},
-        )
+        HomeScreenshotContent(state)
     }
 
     @Test

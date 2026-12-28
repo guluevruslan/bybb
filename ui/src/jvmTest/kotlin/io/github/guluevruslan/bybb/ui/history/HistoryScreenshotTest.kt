@@ -24,7 +24,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
+import io.github.guluevruslan.bybb.ui.testing.HistoryScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.historyWorkout
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -51,20 +53,14 @@ class HistoryScreenshotTest {
         date: LocalDate,
         minutes: Int,
         hour: Int = 18,
-    ): HistoryWorkout {
-        val month = (date.month.ordinal + 1).toString().padStart(2, '0')
-        val day = date.day.toString().padStart(2, '0')
-        val hourText = hour.toString().padStart(2, '0')
-        val startedAt = Instant.parse("${date.year}-$month-${day}T$hourText:00:00Z")
-        return HistoryWorkout(
-            id = id,
-            name = name,
-            color = color,
-            startedAt = startedAt,
-            finishedAt = startedAt + minutes.minutes,
-            offset = UtcOffset(seconds = 0),
-        )
-    }
+    ): HistoryWorkout = historyWorkout(
+        id = id,
+        name = name,
+        color = color,
+        date = date,
+        minutes = minutes,
+        hour = hour,
+    )
 
     private fun decemberHistory(language: String): List<HistoryWorkout> {
         val en = language == "en"
@@ -138,17 +134,13 @@ class HistoryScreenshotTest {
         programs: List<Program> = emptyList(),
         selectedDay: LocalDate? = null,
     ) {
-        HistoryScreen(
+        HistoryScreenshotContent(
             history = history,
             month = month,
             today = today,
             programs = programs,
             selectedDay = selectedDay,
             backTitle = "Тренировки",
-            onBack = {},
-            onPrevious = {},
-            onNext = {},
-            onWorkout = {},
         )
     }
 

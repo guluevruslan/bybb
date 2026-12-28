@@ -12,7 +12,9 @@ import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
+import io.github.guluevruslan.bybb.ui.testing.ExerciseCardScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.exerciseCardBest
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlinx.datetime.LocalDate
@@ -23,11 +25,8 @@ import kotlin.test.Test
 class ExerciseCardScreenshotTest {
     private val today = LocalDate(2026, 12, 17)
 
-    private fun best(day: Int, month: Int, weightGrams: Int, reps: Int = 10) = BestSet(
-        workoutId = "w-$month-$day",
-        date = LocalDate(2026, month, day),
-        values = SetValues(weightGrams = weightGrams, reps = reps),
-    )
+    private fun best(day: Int, month: Int, weightGrams: Int, reps: Int = 10) =
+        exerciseCardBest(day = day, month = month, weightGrams = weightGrams, reps = reps)
 
     private val chartSets = listOf(
         best(5, 11, 50_000),
@@ -85,15 +84,7 @@ class ExerciseCardScreenshotTest {
     ) {
         // The testing harness renders every frame at the same time, so the figure stays
         // on one phase and the screenshot is stable.
-        ExerciseCardScreen(
-            state = state,
-            backTitle = backTitle,
-            onBack = {},
-            onAdd = {},
-            onEdit = {},
-            onDone = {},
-            today = today,
-        )
+        ExerciseCardScreenshotContent(state = state, backTitle = backTitle, today = today)
     }
 
     @Test
