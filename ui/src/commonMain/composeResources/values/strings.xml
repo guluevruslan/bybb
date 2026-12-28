@@ -933,6 +933,23 @@
     <string name="notify_times_one">At %1$s</string>
     <string name="notify_times_and">%1$s and %2$s</string>
     <string name="notify_times_comma">%1$s, %2$s</string>
+    <string name="notify_times_prev">The day before at %1$s</string>
+    <string name="notify_times_and_prev">%1$s and the day before at %2$s</string>
+    <string name="notify_times_comma_prev">%1$s, the day before at %2$s</string>
+    <string name="notify_times_and_at">%1$s and at %2$s</string>
+    <string name="notify_times_comma_at">%1$s, at %2$s</string>
+    <string name="notify_remind_at_intake">At the time of the intake</string>
+    <string name="notify_remind_in_advance">In advance</string>
+    <string name="notify_remind_in_advance_sub">In advance, %1$s</string>
+    <string name="notify_remind_own_time">Own time</string>
+    <plurals name="notify_lead_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="notify_lead_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <string name="notify_interval_less">%1$s: 15 minutes less</string>
     <string name="notify_interval_more">%1$s: 15 minutes more</string>
     <string name="feedback_intro">Found a mistake or have an idea? Write to us, we read every letter.</string>

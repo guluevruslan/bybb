@@ -26,17 +26,24 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.LeadDurationSheet
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.components.leadBeforeText
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.how_long_before
 import io.github.guluevruslan.bybb.ui.generated.resources.log_done
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_intakes_off_note
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_quiet_night
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_quiet_night_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_remind_at_intake
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_remind_in_advance
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_reminders
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_repeats_stop
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_show_name
@@ -44,8 +51,14 @@ import io.github.guluevruslan.bybb.ui.generated.resources.notify_show_name_on_su
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_show_name_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_take
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_and
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_and_at
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_and_prev
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_comma
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_comma_at
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_comma_prev
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_one
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_prev
+import io.github.guluevruslan.bybb.ui.generated.resources.when_to_remind
 import io.github.guluevruslan.bybb.ui.settings.ReminderModeRows
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
@@ -61,6 +74,14 @@ fun IntakeRemindersScreen(
     onOpenNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier,
     notificationsEnabled: Boolean = true,
+    leadSheet: LeadSheetDraft? = null,
+    onOpenLead: () -> Unit = {},
+    onCloseLead: () -> Unit = {},
+    onLeadMinutes: (Int) -> Unit = {},
+    onOpenLeadOwn: () -> Unit = {},
+    onCloseLeadOwn: () -> Unit = {},
+    onLeadOwnMinutes: (Int) -> Unit = {},
+    onDoneLead: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -78,7 +99,8 @@ fun IntakeRemindersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .imePadding(),
+                .imePadding()
+                .hiddenWhen(leadSheet != null),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -136,6 +158,35 @@ fun IntakeRemindersScreen(
                                 text = stringResource(Res.string.notify_open_settings),
                                 icon = BybbIconKind.GEAR,
                                 onClick = onOpenNotificationSettings,
+                            )
+                        }
+                    }
+                    if (reminder.on) {
+                        ReminderCard {
+                            Text(
+                                text = stringResource(Res.string.when_to_remind),
+                                modifier = Modifier.fillMaxWidth(),
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 20.sp,
+                                    lineHeight = 27.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            RadioRow(
+                                title = stringResource(Res.string.notify_remind_at_intake),
+                                subtitle = null,
+                                selected = reminder.beforeMinutes == null,
+                                onClick = { onReminder(reminder.copy(beforeMinutes = null)) },
+                            )
+                            RadioRow(
+                                title = stringResource(Res.string.notify_remind_in_advance),
+                                subtitle = reminder.beforeMinutes?.let { leadBeforeText(it) },
+                                selected = reminder.beforeMinutes != null,
+                                onClick = onOpenLead,
+                                divider = false,
+                                chevron = true,
                             )
                         }
                     }
@@ -224,6 +275,25 @@ fun IntakeRemindersScreen(
                 }
             }
         }
+        if (leadSheet != null) {
+            if (leadSheet.ownOpen) {
+                LeadDurationSheet(
+                    title = stringResource(Res.string.how_long_before),
+                    minutes = leadSheet.minutes,
+                    onDone = onLeadOwnMinutes,
+                    onClose = onCloseLeadOwn,
+                    maxMinutes = LEAD_MINUTES_MAX,
+                )
+            } else {
+                IntakeLeadSheet(
+                    draft = leadSheet,
+                    onMinutes = onLeadMinutes,
+                    onOpenOwn = onOpenLeadOwn,
+                    onClose = onCloseLead,
+                    onDone = onDoneLead,
+                )
+            }
+        }
     }
 }
 
@@ -242,16 +312,58 @@ private fun ReminderCard(content: @Composable () -> Unit) {
     }
 }
 
+private data class ReminderMoment(
+    val order: Int,
+    val previousDay: Boolean,
+    val time: String,
+)
+
 @Composable
 private fun reminderTimesText(draft: IntakeDraft): String {
-    val times = draft.times.map { formatIntakeTime(it.time) }.sorted()
-    if (times.isEmpty()) return ""
-    var text = stringResource(Res.string.notify_times_one, times.first())
-    for (index in 1 until times.size) {
-        text = if (index == times.size - 1) {
-            stringResource(Res.string.notify_times_and, text, times[index])
+    if (draft.times.isEmpty()) return ""
+    val before = draft.reminder.beforeMinutes
+    val moments = draft.times.map { entry ->
+        val minutes = entry.time.hour * 60 + entry.time.minute
+        if (before == null) {
+            ReminderMoment(
+                order = minutes,
+                previousDay = false,
+                time = formatIntakeTime(entry.time),
+            )
         } else {
-            stringResource(Res.string.notify_times_comma, text, times[index])
+            val offset = minutes - before
+            val shown = ((offset % 1440) + 1440) % 1440
+            ReminderMoment(
+                order = offset,
+                previousDay = offset < 0,
+                time = "${(shown / 60).toString().padStart(2, '0')}:" +
+                    "${(shown % 60).toString().padStart(2, '0')}",
+            )
+        }
+    }.sortedBy { it.order }
+    val anyPrevious = moments.any { it.previousDay }
+    val first = moments.first()
+    var text = if (first.previousDay) {
+        stringResource(Res.string.notify_times_prev, first.time)
+    } else {
+        stringResource(Res.string.notify_times_one, first.time)
+    }
+    for (index in 1 until moments.size) {
+        val moment = moments[index]
+        val last = index == moments.size - 1
+        text = when {
+            moment.previousDay -> stringResource(
+                if (last) Res.string.notify_times_and_prev else Res.string.notify_times_comma_prev,
+                text,
+                moment.time,
+            )
+            anyPrevious -> stringResource(
+                if (last) Res.string.notify_times_and_at else Res.string.notify_times_comma_at,
+                text,
+                moment.time,
+            )
+            last -> stringResource(Res.string.notify_times_and, text, moment.time)
+            else -> stringResource(Res.string.notify_times_comma, text, moment.time)
         }
     }
     return text

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
@@ -53,6 +54,7 @@ import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
+import io.github.guluevruslan.bybb.ui.components.leadBeforeText
 import io.github.guluevruslan.bybb.ui.components.smallStepperControlsWidth
 import io.github.guluevruslan.bybb.ui.food.HeadingField
 import io.github.guluevruslan.bybb.ui.food.SectionHeading
@@ -87,6 +89,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_tablets
 import io.github.guluevruslan.bybb.ui.generated.resources.name
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_intakes_off_note
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_remind_at_intake
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_remind_in_advance_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_reminders
 import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
 import io.github.guluevruslan.bybb.ui.generated.resources.save
@@ -389,7 +393,11 @@ internal fun IntakeEditorScreen(
                                     Res.string.settings_notifications_off
                                 },
                             ),
-                            subtitle = null,
+                            subtitle = if (draft.reminder.on) {
+                                reminderChoiceText(draft.reminder)
+                            } else {
+                                null
+                            },
                             onClick = onReminders,
                         )
                         if (
@@ -536,6 +544,16 @@ internal fun IntakeEditorScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun reminderChoiceText(reminder: IntakeReminder): String {
+    val before = reminder.beforeMinutes
+    return if (before == null) {
+        stringResource(Res.string.notify_remind_at_intake)
+    } else {
+        stringResource(Res.string.notify_remind_in_advance_sub, leadBeforeText(before))
     }
 }
 

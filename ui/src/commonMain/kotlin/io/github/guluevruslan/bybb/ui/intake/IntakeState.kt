@@ -76,6 +76,7 @@ class IntakeState(
     editorAsk: Boolean = false,
     repeatSheet: RepeatSheetDraft? = null,
     courseSheet: CourseSheetDraft? = null,
+    leadSheet: LeadSheetDraft? = null,
     itemMonth: YearMonth? = null,
     itemAsk: IntakeItemAsk? = null,
     rootDay: LocalDate? = null,
@@ -135,6 +136,10 @@ class IntakeState(
 
     /** The open "How long to take" sheet with its working values, or null when closed. */
     var courseSheet: CourseSheetDraft? by mutableStateOf(courseSheet)
+        private set
+
+    /** The open "How long before" sheet of a supplement reminder, or null when closed. */
+    var leadSheet: LeadSheetDraft? by mutableStateOf(leadSheet)
         private set
 
     /** The chosen month of an item page; null means the current month. */
@@ -323,6 +328,7 @@ class IntakeState(
         editorAsk = false
         repeatSheet = null
         courseSheet = null
+        leadSheet = null
         pages = pages + IntakePage.EDITOR
         editorReminders = false
         editorStartCalendar = false
@@ -342,6 +348,77 @@ class IntakeState(
     /** Returns from the reminders page to the editor keeping the choices in the draft. */
     fun closeEditorReminders() {
         if (editorReminders) editorReminders = false
+        leadSheet = null
+    }
+
+    /** Opens the lead sheet of the reminders page with the stored or default lead time. */
+    fun openLeadSheet() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR || !editorReminders) return
+        if (
+            leadSheet != null || repeatSheet != null || courseSheet != null ||
+            editorTimeId != null || editorMealId != null || editorAsk ||
+            editorStartCalendar
+        ) {
+            return
+        }
+        val before = current.reminder.beforeMinutes
+        val minutes = before ?: LEAD_DEFAULT_MINUTES
+        leadSheet = LeadSheetDraft(
+            minutes = minutes.coerceIn(1, LEAD_MINUTES_MAX),
+            own = before != null && before !in LEAD_PRESET_MINUTES,
+        )
+    }
+
+    /** Closes the lead sheet without changing the draft. */
+    fun closeLeadSheet() {
+        leadSheet = null
+    }
+
+    /** Chooses a preset lead time in the open lead sheet. */
+    fun changeLeadMinutes(minutes: Int) {
+        val current = leadSheet ?: return
+        leadSheet = current.copy(
+            minutes = minutes.coerceIn(1, LEAD_MINUTES_MAX),
+            own = false,
+            ownOpen = false,
+        )
+    }
+
+    /** Opens the duration wheels of the own lead time. */
+    fun openLeadOwnTime() {
+        val current = leadSheet ?: return
+        if (!current.ownOpen) leadSheet = current.copy(ownOpen = true)
+    }
+
+    /** Closes the duration wheels of the own lead time without changing the sheet. */
+    fun closeLeadOwnTime() {
+        val current = leadSheet ?: return
+        if (current.ownOpen) leadSheet = current.copy(ownOpen = false)
+    }
+
+    /** Stores the own lead time chosen in the wheels and returns to the chips. */
+    fun setLeadOwnTime(minutes: Int) {
+        val current = leadSheet ?: return
+        leadSheet = current.copy(
+            minutes = minutes.coerceIn(1, LEAD_MINUTES_MAX),
+            own = true,
+            ownOpen = false,
+        )
+    }
+
+    /** Puts the lead time of the sheet into the editor reminder and closes the sheet. */
+    fun finishLeadSheet() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        val sheet = leadSheet ?: return
+        if (sheet.ownOpen) return
+        editor = current.copy(
+            reminder = current.reminder.copy(
+                beforeMinutes = sheet.minutes.coerceIn(1, LEAD_MINUTES_MAX),
+            ),
+        )
+        leadSheet = null
     }
 
     fun changeEditorReminder(reminder: IntakeReminder) {
@@ -372,7 +449,7 @@ class IntakeState(
     fun openEditorMeal(id: Int) {
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
-        if (editorMealId != null || editorTimeId != null || repeatSheet != null || courseSheet != null) return
+        if (editorMealId != null || editorTimeId != null || repeatSheet != null || courseSheet != null || leadSheet != null) return
         if (current.times.none { it.id == id }) return
         if (editorStartCalendar) return
         editorMealId = id
@@ -406,7 +483,7 @@ class IntakeState(
 
     fun openEditorTime(id: Int) {
         val current = editor ?: return
-        if (editorTimeId != null || editorMealId != null || repeatSheet != null || courseSheet != null) return
+        if (editorTimeId != null || editorMealId != null || repeatSheet != null || courseSheet != null || leadSheet != null) return
         if (current.times.none { it.id == id }) return
         if (editorStartCalendar) return
         editorTimeId = id
@@ -448,7 +525,7 @@ class IntakeState(
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
         if (
-            repeatSheet != null || courseSheet != null || editorTimeId != null ||
+            repeatSheet != null || courseSheet != null || leadSheet != null || editorTimeId != null ||
             editorMealId != null || editorStartCalendar
         ) {
             return
@@ -530,7 +607,7 @@ class IntakeState(
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
         if (
-            repeatSheet != null || courseSheet != null || editorTimeId != null ||
+            repeatSheet != null || courseSheet != null || leadSheet != null || editorTimeId != null ||
             editorMealId != null || editorStartCalendar
         ) {
             return
@@ -564,7 +641,7 @@ class IntakeState(
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
         if (
-            editorStartCalendar || repeatSheet != null || courseSheet != null ||
+            editorStartCalendar || repeatSheet != null || courseSheet != null || leadSheet != null ||
             editorTimeId != null || editorMealId != null || editorAsk
         ) {
             return
@@ -662,6 +739,7 @@ class IntakeState(
         editorAsk = false
         repeatSheet = null
         courseSheet = null
+        leadSheet = null
         editorReminders = false
         editorStartCalendar = false
     }
@@ -725,6 +803,7 @@ class IntakeState(
         editorAsk = false
         repeatSheet = null
         courseSheet = null
+        leadSheet = null
         editorReminders = false
         editorStartCalendar = false
     }
@@ -784,7 +863,8 @@ class IntakeState(
 
     /** True when Back would close a sheet or leave the current page. */
     fun canGoBack(): Boolean =
-        sheet != null || repeatSheet != null || courseSheet != null || editorStartCalendar ||
+        sheet != null || repeatSheet != null || courseSheet != null || leadSheet != null ||
+            editorStartCalendar ||
             editorTimeId != null || editorMealId != null || editorAsk || itemAsk != null || pages.size > 1
 
     /**
@@ -808,6 +888,15 @@ class IntakeState(
                 courseSheet = currentCourse.copy(calendar = null)
             } else {
                 courseSheet = null
+            }
+            return true
+        }
+        val currentLead = leadSheet
+        if (currentLead != null) {
+            if (currentLead.ownOpen) {
+                leadSheet = currentLead.copy(ownOpen = false)
+            } else {
+                leadSheet = null
             }
             return true
         }
@@ -925,6 +1014,7 @@ class IntakeState(
         editorAsk = false
         repeatSheet = null
         courseSheet = null
+        leadSheet = null
         itemMonth = null
         itemAsk = null
         rootDay = null

@@ -73,6 +73,7 @@ class IntakeStateSaverTest {
         draft: IntakeDraft = editedDraft(),
         repeatSheet: RepeatSheetDraft? = null,
         courseSheet: CourseSheetDraft? = null,
+        leadSheet: LeadSheetDraft? = null,
     ): IntakeState = IntakeState(
         selectedDay = yesterday,
         pages = listOf(IntakePage.DAY, IntakePage.ITEM("i0"), IntakePage.EDITOR),
@@ -85,6 +86,7 @@ class IntakeStateSaverTest {
         editorReminders = true,
         repeatSheet = repeatSheet,
         courseSheet = courseSheet,
+        leadSheet = leadSheet,
         itemMonth = YearMonth(2026, 11),
         rootDay = LocalDate(2026, 12, 10),
         itemFromCalendar = true,
@@ -179,6 +181,12 @@ class IntakeStateSaverTest {
         ),
     )
 
+    private fun leadStates(): List<IntakeState> = listOf(
+        editorState(leadSheet = LeadSheetDraft(minutes = 15)),
+        editorState(leadSheet = LeadSheetDraft(minutes = 30, own = true)),
+        editorState(leadSheet = LeadSheetDraft(minutes = 1440, own = true, ownOpen = true)),
+    )
+
     private fun states(): List<IntakeState> = listOf(
         editorState(),
         editorState(
@@ -215,7 +223,7 @@ class IntakeStateSaverTest {
         itemState(IntakeItemAsk.FINISH),
         itemState(IntakeItemAsk.DELETE),
         calendarState(),
-    ) + repeatStates() + courseStates()
+    ) + repeatStates() + courseStates() + leadStates()
 
     private fun assertSameIntakeFields(expected: IntakeState, actual: IntakeState) {
         assertEquals(expected.selectedDay, actual.selectedDay)
@@ -230,6 +238,7 @@ class IntakeStateSaverTest {
         assertEquals(expected.editorStartCalendar, actual.editorStartCalendar)
         assertEquals(expected.repeatSheet, actual.repeatSheet)
         assertEquals(expected.courseSheet, actual.courseSheet)
+        assertEquals(expected.leadSheet, actual.leadSheet)
         assertEquals(expected.itemMonth, actual.itemMonth)
         assertEquals(expected.itemAsk, actual.itemAsk)
         assertEquals(expected.rootDay, actual.rootDay)
@@ -258,13 +267,14 @@ class IntakeStateSaverTest {
     private val dependentKeys: Map<String, Set<String>> = mapOf(
         "pages" to setOf(
             "editor", "addQuery", "editorTimeId", "editorTimeError", "editorMealId",
-            "editorAsk", "editorReminders", "repeatSheet", "courseSheet", "itemMonth",
-            "itemAsk", "itemFromCalendar",
+            "editorAsk", "editorReminders", "repeatSheet", "courseSheet", "leadSheet",
+            "itemMonth", "itemAsk", "itemFromCalendar",
         ),
         "editor" to setOf(
             "pages", "addQuery", "editorTimeId", "editorTimeError", "editorMealId",
-            "editorAsk", "editorReminders", "repeatSheet", "courseSheet",
+            "editorAsk", "editorReminders", "repeatSheet", "courseSheet", "leadSheet",
         ),
+        "editorReminders" to setOf("leadSheet"),
         "editorTimeId" to setOf("editorTimeError"),
         "repeatSheet" to setOf("courseSheet"),
     )

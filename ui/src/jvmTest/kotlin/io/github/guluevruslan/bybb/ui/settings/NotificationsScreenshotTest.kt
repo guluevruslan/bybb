@@ -11,7 +11,9 @@ import io.github.guluevruslan.bybb.core.settings.NotificationGroup
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.intake.DraftTime
 import io.github.guluevruslan.bybb.ui.intake.IntakeRemindersScreen
+import io.github.guluevruslan.bybb.ui.intake.LeadSheetDraft
 import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlin.test.Test
@@ -110,6 +112,86 @@ class NotificationsScreenshotTest {
                 onDone = {},
                 onReminder = {},
                 onOpenNotificationSettings = {},
+            )
+        }
+    }
+
+    private fun advanceDraft() = ownDraft().copy(
+        reminder = IntakeReminder(on = true, beforeMinutes = 15),
+    )
+
+    private val leadScreens = listOf(
+        TestScreen.NARROW,
+        TestScreen.PHONE360,
+        TestScreen.NORMAL_DARK,
+        TestScreen.BIG_FONT,
+        TestScreen.LANDSCAPE,
+    )
+
+    @Test
+    fun itemRemindersAdvanceRu() = screenshots(
+        name = "item-reminders-advance-ru",
+        screens = leadScreens,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            IntakeRemindersScreen(
+                draft = advanceDraft(),
+                backTitle = "Омега-3",
+                notifications = sample,
+                onBack = {},
+                onDone = {},
+                onReminder = {},
+                onOpenNotificationSettings = {},
+            )
+        }
+    }
+
+    @Test
+    fun itemRemindersLeadSheetRu() = screenshots(
+        name = "item-reminders-lead-sheet-ru",
+        screens = leadScreens,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            IntakeRemindersScreen(
+                draft = advanceDraft(),
+                backTitle = "Омега-3",
+                notifications = sample,
+                onBack = {},
+                onDone = {},
+                onReminder = {},
+                onOpenNotificationSettings = {},
+                leadSheet = LeadSheetDraft(minutes = 15),
+            )
+        }
+    }
+
+    @Test
+    fun itemRemindersLeadOwnWheelsRu() = screenshots(
+        name = "item-reminders-lead-own-ru",
+        screens = leadScreens,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            IntakeRemindersScreen(
+                draft = advanceDraft(),
+                backTitle = "Омега-3",
+                notifications = sample,
+                onBack = {},
+                onDone = {},
+                onReminder = {},
+                onOpenNotificationSettings = {},
+                leadSheet = LeadSheetDraft(minutes = 90, own = true, ownOpen = true),
             )
         }
     }
