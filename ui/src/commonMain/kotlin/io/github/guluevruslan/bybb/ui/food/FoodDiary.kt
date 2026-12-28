@@ -54,6 +54,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.Chip
+import io.github.guluevruslan.bybb.ui.components.DoneMark
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SectionHeading
@@ -86,7 +87,6 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringResource
 
-private val CheckGreen = Color(0xFF0B7A4B)
 private val NoNormDot = Color(0xFF8B8D92)
 private val ProteinLight = Color(0xFF1F3FD6)
 private val ProteinDark = Color(0xFF4A66F0)
@@ -649,20 +649,7 @@ private fun MealBlock(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(CheckGreen),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BybbIcon(
-                                icon = BybbIconKind.CHECK,
-                                contentDescription = null,
-                                size = 16.dp,
-                                color = Color.White,
-                            )
-                        }
+                        DoneMark(size = 26.dp, iconSize = 16.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

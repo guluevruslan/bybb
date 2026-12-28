@@ -535,7 +535,6 @@ private fun ActivityPrimaryButton(
 
 @Composable
 private fun ActivityLogButton(elapsed: Int, onLog: () -> Unit) {
-    val colors = BybbTheme.colors
     val enabled = elapsed >= 1
     val label = if (enabled) {
         val time = setText(SetKind.TIME, SetValues(seconds = elapsed), activity = true)
@@ -548,7 +547,5 @@ private fun ActivityLogButton(elapsed: Int, onLog: () -> Unit) {
         onClick = onLog,
         enabled = enabled,
         hint = stringResource(Res.string.activity_log_hint),
-        background = colors.text,
-        textColor = colors.background,
     )
 }

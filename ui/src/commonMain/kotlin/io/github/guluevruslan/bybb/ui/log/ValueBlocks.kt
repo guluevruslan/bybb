@@ -323,7 +323,7 @@ internal fun Keypad(draft: LogDraft, onDraft: (LogDraft) -> Unit, compact: Boole
                     )
                     .size(width = cellWidth, height = cellHeight * 3 + gap * 2)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(colors.text)
+                    .background(colors.primaryFill)
                     .clickable(role = Role.Button) { onDraft(draft.next()) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -335,7 +335,7 @@ internal fun Keypad(draft: LogDraft, onDraft: (LogDraft) -> Unit, compact: Boole
                         fontSize = 16.sp,
                         lineHeight = 21.6.sp,
                     ),
-                    color = colors.background,
+                    color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                 )
