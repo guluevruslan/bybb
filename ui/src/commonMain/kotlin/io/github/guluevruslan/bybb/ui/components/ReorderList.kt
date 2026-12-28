@@ -103,14 +103,12 @@ fun ReorderList(
     onMoveItem: ((id: String, delta: Int) -> Unit)? = null,
     onItem: ((id: String) -> Unit)? = null,
     showNumbers: Boolean = true,
-    handleLeading: Boolean = false,
     rowMinHeight: Dp = 64.dp,
     nameFontSize: TextUnit = 16.sp,
     nameLineHeight: TextUnit = 21.6.sp,
     onToggle: ((id: String) -> Unit)? = null,
     editable: Boolean = false,
     onRename: ((id: String, text: String) -> Unit)? = null,
-    removeIcon: BybbIconKind = BybbIconKind.BIN,
 ) {
     val colors = BybbTheme.colors
     val density = LocalDensity.current
@@ -318,9 +316,9 @@ fun ReorderList(
                         contentAlignment = Alignment.Center,
                     ) {
                         BybbIcon(
-                            icon = if (handleLeading) BybbIconKind.DRAG else BybbIconKind.GRIP,
+                            icon = BybbIconKind.GRIP,
                             contentDescription = null,
-                            size = if (handleLeading) 22.dp else 24.dp,
+                            size = 24.dp,
                             color = colors.secondaryText,
                         )
                     }
@@ -346,7 +344,6 @@ fun ReorderList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (handleLeading && showHandles) handle()
                     val toggle = currentOnToggle
                     val checked = item.checked
                     if (checked != null && toggle != null) {
@@ -425,14 +422,14 @@ fun ReorderList(
                             contentAlignment = Alignment.Center,
                         ) {
                             BybbIcon(
-                                icon = removeIcon,
+                                icon = BybbIconKind.BIN,
                                 contentDescription = null,
                                 size = 24.dp,
                                 color = colors.destructiveText,
                             )
                         }
                     }
-                    if (!handleLeading && showHandles) handle()
+                    if (showHandles) handle()
                 }
             }
         }

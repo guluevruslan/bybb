@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.log
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.StepButton
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
@@ -176,40 +176,16 @@ internal fun ValueBlock(
                 description = "$label: $less",
                 onClick = { onDraft(draft.minus(field)) },
                 modifier = Modifier.weight(1f),
+                onCard = true,
             )
             StepButton(
                 icon = BybbIconKind.PLUS,
                 description = "$label: $more",
                 onClick = { onDraft(draft.plus(field)) },
                 modifier = Modifier.weight(1f),
+                onCard = true,
             )
         }
-    }
-}
-
-@Composable
-internal fun StepButton(
-    icon: BybbIconKind,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.buttonOnCard)
-            .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 22.dp,
-            color = colors.text,
-        )
     }
 }
 

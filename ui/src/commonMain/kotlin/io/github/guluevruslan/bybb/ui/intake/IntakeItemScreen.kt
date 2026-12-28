@@ -167,7 +167,7 @@ internal fun IntakeItemScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             BybbIcon(
-                                icon = BybbIconKind.PLAN,
+                                icon = BybbIconKind.PEN,
                                 contentDescription = null,
                                 size = 24.dp,
                                 color = colors.text,

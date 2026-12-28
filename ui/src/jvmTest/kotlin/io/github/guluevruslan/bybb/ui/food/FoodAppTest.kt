@@ -295,12 +295,12 @@ class FoodAppTest {
                 h.state.food.meals.map { it.name },
             )
 
-            // Drag the first row down by two rows with the handle on the left.
+            // Drag the first row down by two rows with the handle on the right.
             val firstHandle = h.scene.nodeByDescription("Завтрак: место 1 из 6")
             val row = h.scene.nodes().first { it.text() == "Завтрак" && it.role() == Role.Switch }
             assertTrue(
-                firstHandle.boundsInRoot.center.x < row.boundsInRoot.center.x,
-                "The handle is not on the left of the meal",
+                firstHandle.boundsInRoot.left >= row.boundsInRoot.right - 1f,
+                "The handle is not on the right of the meal",
             )
             val start = firstHandle.boundsInRoot.center
             val end = Offset(start.x, start.y + 120f)

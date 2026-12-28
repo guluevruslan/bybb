@@ -45,6 +45,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.components.ActionTile
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
@@ -287,31 +289,11 @@ internal fun FoodDiaryScreen(
                                 onEntry = onEntry,
                             )
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clickable(role = Role.Button, onClick = onAddMealOpen),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            BybbIcon(
-                                icon = BybbIconKind.PLUS,
-                                contentDescription = null,
-                                size = 24.dp,
-                                color = colors.primaryText,
-                            )
-                            Text(
-                                text = stringResource(Res.string.food_add_meal),
-                                style = TextStyle(
-                                    fontFamily = typography.bodyFont,
-                                    fontWeight = FontWeight.W700,
-                                    fontSize = 16.sp,
-                                    lineHeight = 21.6.sp,
-                                ),
-                                color = colors.primaryText,
-                            )
-                        }
+                        AddTextAction(
+                            text = stringResource(Res.string.food_add_meal),
+                            onClick = onAddMealOpen,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -857,22 +839,11 @@ private fun MealBlock(
                             color = colors.secondaryText,
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.field)
-                            .clickable(role = Role.Button, onClick = onAddFood)
-                            .semantics { contentDescription = addLabel },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BybbIcon(
-                            icon = BybbIconKind.PLUS,
-                            contentDescription = null,
-                            size = 24.dp,
-                            color = colors.text,
-                        )
-                    }
+                    ActionTile(
+                        icon = BybbIconKind.PLUS,
+                        description = addLabel,
+                        onClick = onAddFood,
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

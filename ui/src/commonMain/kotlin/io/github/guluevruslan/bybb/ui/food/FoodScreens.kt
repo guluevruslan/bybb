@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
@@ -45,7 +46,6 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_change_later
@@ -341,15 +341,13 @@ internal fun FoodMealsScreen(
                     viewport = { viewport },
                     onMoveItem = state::moveMealById,
                     showNumbers = false,
-                    handleLeading = true,
                     rowMinHeight = 56.dp,
                     nameFontSize = 17.sp,
                     nameLineHeight = 23.sp,
                     onToggle = state::toggleMeal,
                 )
-                TextAction(
+                AddTextAction(
                     text = stringResource(Res.string.food_own_meal),
-                    icon = BybbIconKind.PLUS,
                     onClick = state::openMealSheet,
                 )
             }
@@ -414,9 +412,8 @@ internal fun FoodSettingsScreen(
             } else {
                 NoteText(stringResource(Res.string.food_norms_empty))
             }
-            TextAction(
+            AddTextAction(
                 text = stringResource(Res.string.food_new_norm),
-                icon = BybbIconKind.PLUS,
                 onClick = onNewNorm,
             )
         }
@@ -448,9 +445,8 @@ internal fun FoodSettingsScreen(
                 }
             }
             if (hasNorms) {
-                TextAction(
+                AddTextAction(
                     text = stringResource(Res.string.food_new_meal_list),
-                    icon = BybbIconKind.PLUS,
                     onClick = onNewMealList,
                 )
             }

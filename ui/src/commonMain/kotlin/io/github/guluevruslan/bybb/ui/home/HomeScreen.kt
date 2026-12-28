@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
@@ -452,31 +453,10 @@ private fun ProgramsHeader(onCreate: () -> Unit) {
             ),
             color = colors.text,
         )
-        Row(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onCreate),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            BybbIcon(
-                icon = BybbIconKind.PLUS,
-                contentDescription = null,
-                size = 20.dp,
-                color = colors.primaryText,
-            )
-            Text(
-                text = stringResource(Res.string.new_program),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.primaryText,
-            )
-        }
+        AddTextAction(
+            text = stringResource(Res.string.new_program),
+            onClick = onCreate,
+        )
     }
 }
 

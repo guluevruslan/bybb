@@ -613,7 +613,7 @@
     <string name="food_without_norm_sub">Log food and see how much you ate</string>
     <string name="food_change_later">You can change this at any time.</string>
     <string name="food_meals_title">Meals</string>
-    <string name="food_meals_hint">Mark the meals you have almost every day. Drag the handle on the left to reorder.</string>
+    <string name="food_meals_hint">Mark the meals you have almost every day. Drag the handle on the right to reorder.</string>
     <string name="food_own_meal">Own meal</string>
     <string name="food_done">Done</string>
     <string name="food_meal_sheet_title">Own meal</string>
@@ -692,7 +692,6 @@
     <string name="food_preset_4">4 meals</string>
     <string name="food_preset_6">6 meals</string>
     <string name="food_meal_list_add">Meal</string>
-    <string name="food_meal_list_reorder">Drag the handle on the left to reorder.</string>
     <string name="food_meal_list_delete">Delete list</string>
     <string name="food_new_meal_list">New list</string>
     <string name="food_norm_chip_new">New</string>

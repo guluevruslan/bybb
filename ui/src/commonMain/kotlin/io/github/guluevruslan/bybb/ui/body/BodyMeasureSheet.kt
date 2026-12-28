@@ -1,8 +1,6 @@
 package io.github.guluevruslan.bybb.ui.body
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -38,12 +34,12 @@ import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.before
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.StepButton
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_delete_measurement
@@ -216,32 +212,6 @@ private fun MeasureRow(
                 onClick = { onDraft(bodyMeasureStep(draft, metric, 1, decimalSeparator, unit)) },
             )
         }
-    }
-}
-
-@Composable
-private fun StepButton(
-    icon: BybbIconKind,
-    description: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .width(48.dp)
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.text,
-        )
     }
 }
 

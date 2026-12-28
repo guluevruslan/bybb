@@ -43,6 +43,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.DateSheet
@@ -316,31 +317,11 @@ internal fun IntakeEditorScreen(
                             }
                         }
                         if (draft.times.size < INTAKE_MAX_TIMES) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .clickable(role = Role.Button, onClick = onAddTime),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                BybbIcon(
-                                    icon = BybbIconKind.PLUS,
-                                    contentDescription = null,
-                                    size = 24.dp,
-                                    color = colors.primaryText,
-                                )
-                                Text(
-                                    text = stringResource(Res.string.intake_add_time),
-                                    style = TextStyle(
-                                        fontFamily = typography.bodyFont,
-                                        fontWeight = FontWeight.W700,
-                                        fontSize = 16.sp,
-                                        lineHeight = 21.6.sp,
-                                    ),
-                                    color = colors.primaryText,
-                                )
-                            }
+                            AddTextAction(
+                                text = stringResource(Res.string.intake_add_time),
+                                onClick = onAddTime,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                     Column(
@@ -629,6 +610,7 @@ private fun TimeRow(
                     modifier = Modifier.fillMaxWidth(),
                     matchWidth = false,
                     stretch = true,
+                    onCard = true,
                 )
             }
         } else {
@@ -651,6 +633,7 @@ private fun TimeRow(
                     suffix = suffix,
                     modifier = Modifier,
                     matchWidth = false,
+                    onCard = true,
                 )
             }
         }

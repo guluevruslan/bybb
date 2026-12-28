@@ -50,11 +50,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.data.Recalculate
+import io.github.guluevruslan.bybb.ui.components.ActionTile
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -68,7 +69,6 @@ import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_collapse
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_expand
@@ -487,9 +487,8 @@ internal fun FoodDishScreen(
                                 .background(colors.line),
                         )
                     }
-                    TextAction(
+                    AddTextAction(
                         text = view.addProductText,
-                        icon = BybbIconKind.PLUS,
                         onClick = onAddProduct,
                     )
                 }
@@ -759,13 +758,15 @@ internal fun FoodMineScreen(
                         color = colors.text,
                     )
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        AddOwnProductAction(
+                        AddTextAction(
                             text = view.addProductText,
                             onClick = { onProduct(view.query.trim()) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        AddOwnProductAction(
+                        AddTextAction(
                             text = view.addDishText,
                             onClick = { onDish(view.query.trim()) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -836,7 +837,12 @@ private fun MineSectionView(
                     )
                 }
             }
-            MinePlusButton(description = section.addLabel, onClick = onAdd)
+            ActionTile(
+                icon = BybbIconKind.PLUS,
+                description = section.addLabel,
+                onClick = onAdd,
+                onCard = true,
+            )
         }
         if (section.expanded) {
             if (section.rows.isEmpty()) {
@@ -899,30 +905,6 @@ private fun MineHeadingText(
 }
 
 @Composable
-private fun MinePlusButton(
-    description: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.background)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = BybbIconKind.PLUS,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.primaryText,
-        )
-    }
-}
-
-@Composable
 private fun MineRowView(
     row: MineRow,
     onClick: () -> Unit,
@@ -972,45 +954,6 @@ private fun MineRowView(
             contentDescription = null,
             size = 18.dp,
             color = colors.text,
-        )
-    }
-}
-
-/** The text action with a plus that creates an own product from the search. */
-@Composable
-internal fun AddOwnProductAction(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BybbIcon(
-            icon = BybbIconKind.PLUS,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.primaryText,
-        )
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.primaryText,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1103,7 +1046,11 @@ internal fun OwnPartSearchSheet(
                     )
                 }
             }
-            AddOwnProductAction(text = view.addText, onClick = onAddOwnProduct)
+            AddTextAction(
+                text = view.addText,
+                onClick = onAddOwnProduct,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

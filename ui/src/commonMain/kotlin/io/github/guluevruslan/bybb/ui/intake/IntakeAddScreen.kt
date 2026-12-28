@@ -33,11 +33,12 @@ import io.github.guluevruslan.bybb.core.intake.COMMON_SUPPLEMENTS
 import io.github.guluevruslan.bybb.core.intake.CommonSupplement
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.searchSupplements
+import io.github.guluevruslan.bybb.ui.components.ActionTile
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.food.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_supplement
@@ -188,10 +189,10 @@ internal fun IntakeAddScreen(
                             entry.en.equals(trimmed, ignoreCase = true)
                     }
                     if (!exact) {
-                        TextAction(
+                        AddTextAction(
                             text = stringResource(Res.string.intake_add_supplement, trimmed),
-                            icon = BybbIconKind.PLUS,
                             onClick = { onOwn(trimmed) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -210,7 +211,6 @@ private fun AddOwnCard(onOwn: () -> Unit) {
             .background(colors.field),
     ) {
         KindRow(
-            icon = BybbIconKind.PLUS,
             title = stringResource(Res.string.intake_kind_own),
             subtitle = stringResource(Res.string.intake_own_hint),
             onClick = onOwn,
@@ -220,7 +220,6 @@ private fun AddOwnCard(onOwn: () -> Unit) {
 
 @Composable
 private fun KindRow(
-    icon: BybbIconKind,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -237,11 +236,11 @@ private fun KindRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.text,
+        ActionTile(
+            icon = BybbIconKind.PLUS,
+            description = null,
+            onClick = null,
+            onCard = true,
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -296,15 +295,23 @@ private fun AddRow(
             ),
             color = colors.text,
         )
-        Box(
-            modifier = Modifier.size(48.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BybbIcon(
-                icon = if (actionDescription != null) BybbIconKind.NEXT else BybbIconKind.PLUS,
-                contentDescription = actionDescription,
-                size = 24.dp,
-                color = if (actionDescription != null) colors.secondaryText else colors.primaryText,
+        if (actionDescription != null) {
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.NEXT,
+                    contentDescription = actionDescription,
+                    size = 24.dp,
+                    color = colors.secondaryText,
+                )
+            }
+        } else {
+            ActionTile(
+                icon = BybbIconKind.PLUS,
+                description = null,
+                onClick = null,
             )
         }
     }

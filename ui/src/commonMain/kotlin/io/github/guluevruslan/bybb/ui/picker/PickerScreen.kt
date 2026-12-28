@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,9 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.ActivityGroup
 import io.github.guluevruslan.bybb.core.model.CatalogSection
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
+import io.github.guluevruslan.bybb.ui.components.ActionTile
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.ExerciseTile
@@ -50,7 +48,6 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_calm
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_games
@@ -226,9 +223,8 @@ fun PickerScreen(
                                 } else {
                                     Res.string.create_own_exercise
                                 }
-                                TextAction(
+                                AddTextAction(
                                     text = stringResource(createText),
-                                    icon = BybbIconKind.PLUS,
                                     onClick = onCreateOwn,
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
@@ -477,25 +473,12 @@ private fun PickerRow(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (item.chosen) colors.primaryFill else colors.field)
-                    .clickable(role = Role.Button, onClick = { onToggle(item.id) })
-                    .semantics(mergeDescendants = true) {
-                        selected = item.chosen
-                        contentDescription = toggleLabel
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                BybbIcon(
-                    icon = if (item.chosen) BybbIconKind.CHECK else BybbIconKind.PLUS,
-                    contentDescription = null,
-                    size = 24.dp,
-                    color = if (item.chosen) MaterialTheme.colorScheme.onPrimary else colors.text,
-                )
-            }
+            ActionTile(
+                icon = if (item.chosen) BybbIconKind.CHECK else BybbIconKind.PLUS,
+                description = toggleLabel,
+                onClick = { onToggle(item.id) },
+                selected = item.chosen,
+            )
         }
         Box(
             modifier = Modifier

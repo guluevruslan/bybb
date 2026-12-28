@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -45,7 +46,6 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up
@@ -150,10 +150,10 @@ fun EditPastScreen(
                             onAdd = onAdd,
                         )
                     }
-                    TextAction(
+                    AddTextAction(
                         text = stringResource(Res.string.past_add_exercise),
-                        icon = BybbIconKind.PLUS,
                         onClick = if (sheetShown) ({}) else onAddExercise,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -264,7 +264,11 @@ private fun PastItemBlock(
                     )
                 }
                 if (row.addSet) {
-                    PastAddButton(row = row, onClick = { onAdd(row) })
+                    AddTextAction(
+                        text = row.addText,
+                        onClick = { onAdd(row) },
+                        description = row.addDescription,
+                    )
                 }
             }
         }
@@ -317,41 +321,6 @@ private fun PastSetButtonView(
             ),
             color = colors.text,
             maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun PastAddButton(
-    row: PastItemRow,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .heightIn(min = 46.dp)
-            .semantics { contentDescription = row.addDescription }
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 4.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        BybbIcon(
-            icon = BybbIconKind.PLUS,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.primaryText,
-        )
-        Text(
-            text = row.addText,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.primaryText,
         )
     }
 }
