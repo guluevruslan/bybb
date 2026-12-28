@@ -37,7 +37,8 @@ Before the first release (set by the user on 25 December 2026):
    - a fixed database schema and rules of compatibility: from the first release every change is a migration that keeps the data
      of all earlier versions, and backup files of earlier versions stay readable;
    - linters for the code, a check of test coverage and `CONTRIBUTING.md`
-6. Release on Google Play and, in parallel, the iOS version
+6. Release on Google Play and, in parallel, the iOS version.
+   Releases are made from git tags with semantic versions (user, 28 December 2026): `android-1.0.0`, later `ios-1.0.0`. The tag must be on `main`
 
 After the first release: Health Connect and HealthKit (energy, steps, distance, heart rate, sleep), backup to the cloud, export of
 workouts to a text file, menstrual cycle, lab results.
