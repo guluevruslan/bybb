@@ -95,7 +95,7 @@ class IntakeReminders(private val app: BybbApplication) {
             snoozes = snoozes,
         )
         val records = app.intakes
-            .records(from, today.plus(DatePeriod(days = 1)))
+            .records(from, today.plus(DatePeriod(days = 2)))
             .first()
         val toWrite = IntakeNotificationPlanner.actionRecords(
             slot = slot,
@@ -128,7 +128,7 @@ class IntakeReminders(private val app: BybbApplication) {
             snoozes = snoozes,
         )
         val records = app.intakes
-            .records(from, today.plus(DatePeriod(days = 1)))
+            .records(from, today.plus(DatePeriod(days = 2)))
             .first()
 
         val due = IntakeNotificationPlanner.due(

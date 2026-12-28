@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.intake.SlotReminder
+import io.github.guluevruslan.bybb.core.intake.nextIntakeReminderAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -718,6 +719,296 @@ class IntakeNotificationPlannerTest {
                 activeTags = listOf("on", "off", "deleted"),
                 items = items,
                 settings = IntakeReminderSettings(course = false),
+            ),
+        )
+    }
+
+    @Test
+    fun notificationBeforeTheIntakeTimeShowsAllPassedUnmarkedLines() {
+        val early = item(
+            id = "a",
+            name = "Железо",
+            reminder = IntakeReminder(on = true, beforeMinutes = 30),
+        )
+        val later = item(
+            id = "b",
+            name = "Магний",
+            reminder = IntakeReminder(on = true, beforeMinutes = 15),
+        )
+        val items = listOf(early, later)
+
+        val due730 = IntakeNotificationPlanner.due(
+            items = items,
+            known = null,
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            checkedAt = instant("2026-01-10T07:20:00Z"),
+            now = instant("2026-01-10T07:30:00Z"),
+            zone = utc,
+        )
+        assertEquals(1, due730.size)
+        assertEquals(listOf("a"), due730.single().lines.map { it.item.id })
+        val earlyNotification = IntakeNotificationPlanner.slotNotification(
+            due730.single(),
+            instant("2026-01-10T07:30:00Z"),
+            utc,
+            "ru",
+        )
+        assertEquals(IntakeBeforeTime.TODAY, earlyNotification.beforeTime)
+        assertEquals(listOf("a"), earlyNotification.lines.map { it.itemId })
+
+        val due745 = IntakeNotificationPlanner.due(
+            items = items,
+            known = null,
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            checkedAt = instant("2026-01-10T07:30:00Z"),
+            now = instant("2026-01-10T07:45:00Z"),
+            zone = utc,
+        )
+        assertEquals(1, due745.size)
+        assertEquals(listOf("a", "b"), due745.single().lines.map { it.item.id })
+        val laterNotification = IntakeNotificationPlanner.slotNotification(
+            due745.single(),
+            instant("2026-01-10T07:45:00Z"),
+            utc,
+            "ru",
+        )
+        assertEquals(IntakeBeforeTime.TODAY, laterNotification.beforeTime)
+        assertTrue(laterNotification.takeAll)
+        assertEquals(listOf("a", "b"), laterNotification.lines.map { it.itemId })
+
+        val atTime = IntakeNotificationPlanner.slotNotification(
+            due745.single(),
+            instant("2026-01-10T08:00:00Z"),
+            utc,
+            "ru",
+        )
+        assertEquals(IntakeBeforeTime.NONE, atTime.beforeTime)
+
+        // Marked before the reminder: nothing is due at 07:30.
+        val marked = listOf(
+            IntakeRecord(
+                itemId = "a",
+                day = day,
+                time = LocalTime(8, 0),
+                status = IntakeStatus.TAKEN,
+                amountMilli = 2000,
+                takenAt = LocalDateTime(day, LocalTime(7, 10)),
+            ),
+        )
+        assertTrue(
+            IntakeNotificationPlanner.due(
+                items = items,
+                known = null,
+                records = marked,
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                checkedAt = instant("2026-01-10T07:20:00Z"),
+                now = instant("2026-01-10T07:30:00Z"),
+                zone = utc,
+            ).isEmpty(),
+        )
+
+        val refresh = IntakeNotificationPlanner.refresh(
+            shown = listOf(IntakeShownSlot(slot, setOf("a"))),
+            items = items,
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            now = instant("2026-01-10T07:35:00Z"),
+            zone = utc,
+            language = "ru",
+        )
+        assertTrue(refresh.update.isEmpty())
+        assertTrue(refresh.cancel.isEmpty())
+    }
+
+    @Test
+    fun beforeTimeIsTodayTomorrowOrNoneAroundTheIntake() {
+        val day8 = item(
+            reminder = IntakeReminder(on = true, beforeMinutes = 30),
+        )
+        val day8Line = IntakeLine(
+            item = day8,
+            time = LocalTime(8, 0),
+            amountMilli = 2000,
+            mark = IntakeMark.WAITING,
+            takenAt = null,
+            meal = MealRelation.ANY,
+        )
+        val daySlot = IntakeSlot(day, LocalTime(8, 0))
+        val todayReminder = SlotReminder(daySlot, listOf(day8Line), instant("2026-01-10T07:30:00Z"))
+        assertEquals(
+            IntakeBeforeTime.TODAY,
+            IntakeNotificationPlanner.slotNotification(
+                todayReminder,
+                instant("2026-01-10T07:30:00Z"),
+                utc,
+                "ru",
+            ).beforeTime,
+        )
+        assertEquals(
+            IntakeBeforeTime.NONE,
+            IntakeNotificationPlanner.slotNotification(
+                todayReminder,
+                instant("2026-01-10T08:00:00Z"),
+                utc,
+                "ru",
+            ).beforeTime,
+        )
+        assertEquals(
+            IntakeBeforeTime.NONE,
+            IntakeNotificationPlanner.slotNotification(
+                todayReminder,
+                instant("2026-01-10T08:01:00Z"),
+                utc,
+                "ru",
+            ).beforeTime,
+        )
+
+        val tomorrow = LocalDate(2026, 1, 11)
+        val midnightItem = item(
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(0, 10), 2000)))),
+            reminder = IntakeReminder(on = true, beforeMinutes = 30),
+        )
+        val midnightLine = day8Line.copy(item = midnightItem, time = LocalTime(0, 10))
+        val tomorrowSlot = IntakeSlot(tomorrow, LocalTime(0, 10))
+        val tomorrowReminder = SlotReminder(
+            tomorrowSlot,
+            listOf(midnightLine),
+            instant("2026-01-10T23:40:00Z"),
+        )
+        val tomorrowNotification = IntakeNotificationPlanner.slotNotification(
+            tomorrowReminder,
+            instant("2026-01-10T23:40:00Z"),
+            utc,
+            "ru",
+        )
+        assertEquals(IntakeBeforeTime.TOMORROW, tomorrowNotification.beforeTime)
+        // At the planned moment and after it the prefix is gone.
+        assertEquals(
+            IntakeBeforeTime.NONE,
+            IntakeNotificationPlanner.slotNotification(
+                tomorrowReminder,
+                instant("2026-01-11T00:10:00Z"),
+                utc,
+                "ru",
+            ).beforeTime,
+        )
+        assertEquals(
+            IntakeBeforeTime.NONE,
+            IntakeNotificationPlanner.slotNotification(
+                tomorrowReminder,
+                instant("2026-01-11T00:11:00Z"),
+                utc,
+                "ru",
+            ).beforeTime,
+        )
+
+        // A whole-day lead fires on the morning before.
+        val dayBeforeSlot = IntakeSlot(tomorrow, LocalTime(8, 0))
+        val dayBeforeReminder = SlotReminder(
+            dayBeforeSlot,
+            listOf(day8Line.copy(time = LocalTime(8, 0))),
+            instant("2026-01-10T08:00:00Z"),
+        )
+        assertEquals(
+            IntakeBeforeTime.TOMORROW,
+            IntakeNotificationPlanner.slotNotification(
+                dayBeforeReminder,
+                instant("2026-01-10T08:00:00Z"),
+                utc,
+                "ru",
+            ).beforeTime,
+        )
+    }
+
+    @Test
+    fun courseNoticeKeepsTheIntakeDayWithAWholeDayLead() {
+        val lastDay = LocalDate(2026, 1, 12)
+        val wholeDayLead = item(
+            id = "course",
+            name = "Железо",
+            plans = listOf(plan(from = day, end = CourseEnd.Until(lastDay))),
+            reminder = IntakeReminder(on = true, beforeMinutes = 1440),
+        )
+        val firesAt = instant("2026-01-11T08:00:00Z")
+        val dueTomorrow = IntakeNotificationPlanner.courseDue(
+            items = listOf(wholeDayLead),
+            known = null,
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-11T07:00:00Z"),
+            now = firesAt,
+            zone = utc,
+        )
+        assertEquals(1, dueTomorrow.size)
+        val tomorrowNotice = dueTomorrow.single()
+        assertEquals(IntakeCourseTitle.LAST_DAY, tomorrowNotice.kind)
+        assertEquals(lastDay, tomorrowNotice.day)
+        assertTrue(tomorrowNotice.tomorrow)
+
+        val noLead = item(
+            id = "course",
+            name = "Железо",
+            plans = listOf(plan(from = day, end = CourseEnd.Until(lastDay))),
+            reminder = IntakeReminder(on = true),
+        )
+        val dueToday = IntakeNotificationPlanner.courseDue(
+            items = listOf(noLead),
+            known = null,
+            settings = IntakeReminderSettings(),
+            checkedAt = instant("2026-01-12T07:00:00Z"),
+            now = instant("2026-01-12T08:00:00Z"),
+            zone = utc,
+        )
+        assertEquals(1, dueToday.size)
+        val todayNotice = dueToday.single()
+        assertEquals(IntakeCourseTitle.LAST_DAY, todayNotice.kind)
+        assertEquals(lastDay, todayNotice.day)
+        assertFalse(todayNotice.tomorrow)
+    }
+
+    @Test
+    fun nextAlarmUsesTheFirstMomentOfTheReminder() {
+        val early = item(reminder = IntakeReminder(on = true, beforeMinutes = 30))
+        assertEquals(
+            instant("2026-01-10T07:30:00Z"),
+            nextIntakeReminderAt(
+                items = listOf(early),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant("2026-01-10T07:00:00Z"),
+                zone = utc,
+            ),
+        )
+        assertEquals(
+            instant("2026-01-11T07:30:00Z"),
+            nextIntakeReminderAt(
+                items = listOf(early),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant("2026-01-10T07:30:00Z"),
+                zone = utc,
+            ),
+        )
+
+        val midnight = item(
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(0, 10), 2000)))),
+            reminder = IntakeReminder(on = true, beforeMinutes = 30),
+        )
+        assertEquals(
+            instant("2026-01-10T23:40:00Z"),
+            nextIntakeReminderAt(
+                items = listOf(midnight),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant("2026-01-10T23:00:00Z"),
+                zone = utc,
             ),
         )
     }

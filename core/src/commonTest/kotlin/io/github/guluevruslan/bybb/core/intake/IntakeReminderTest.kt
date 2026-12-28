@@ -28,6 +28,7 @@ class IntakeReminderTest {
         assertEquals(null, reminder.mode)
         assertEquals(false, reminder.nightRepeats)
         assertEquals(false, reminder.showName)
+        assertEquals(null, reminder.beforeMinutes)
         assertEquals(
             IntakeReminder(
                 on = false,
@@ -37,5 +38,22 @@ class IntakeReminderTest {
             ),
             IntakeReminder(false, ReminderMode.Repeat(60), true, true),
         )
+    }
+
+    @Test
+    fun beforeMinutesLimits() {
+        assertEquals(1, REMIND_BEFORE_MINUTES_MIN)
+        assertEquals(1440, REMIND_BEFORE_MINUTES_MAX)
+        assertFailsWith<IllegalArgumentException> { IntakeReminder(beforeMinutes = -1) }
+        assertFailsWith<IllegalArgumentException> { IntakeReminder(beforeMinutes = 0) }
+        assertFailsWith<IllegalArgumentException> { IntakeReminder(beforeMinutes = 1441) }
+        assertEquals(1, IntakeReminder(beforeMinutes = 1).beforeMinutes)
+        assertEquals(15, IntakeReminder(beforeMinutes = 15).beforeMinutes)
+        assertEquals(1440, IntakeReminder(beforeMinutes = 1440).beforeMinutes)
+        assertEquals(null, validRemindBeforeMinutes(null))
+        assertEquals(null, validRemindBeforeMinutes(0))
+        assertEquals(null, validRemindBeforeMinutes(1441))
+        assertEquals(15, validRemindBeforeMinutes(15))
+        assertEquals(1440, validRemindBeforeMinutes(1440))
     }
 }

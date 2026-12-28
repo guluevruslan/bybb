@@ -1,10 +1,12 @@
 package io.github.guluevruslan.bybb.data.golden
 
+import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabaseFile
+import io.github.guluevruslan.bybb.data.openSnapshotFile
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -12,11 +14,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 /**
- * Writes the golden files of version 1. Runs only with the Gradle property
+ * Writes the golden files of versions 1 and 2. Runs only with the Gradle property
  * `-PwriteGolden=true`; in a normal build it does nothing. An existing file is never overwritten.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -29,8 +32,21 @@ class GoldenGeneratorTest {
     @Test
     fun generatesGoldenV1OnlyWithProperty() = runTest {
         if (!writeGolden) return@runTest
+        generate("v1", GoldenData::insertGolden)
+    }
+
+    @Test
+    fun generatesGoldenV2OnlyWithProperty() = runTest {
+        if (!writeGolden) return@runTest
+        generate("v2", GoldenData::insertGoldenV2)
+    }
+
+    private suspend fun TestScope.generate(
+        version: String,
+        populate: suspend (BybbDatabase) -> Unit,
+    ) {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val dir = File(goldenRoot, "v1")
+        val dir = File(goldenRoot, version)
         assertTrue(dir.exists() || dir.mkdirs(), "Cannot create ${dir.path}")
         val temp = Files.createTempDirectory("bybb-golden-gen").toFile()
         try {
@@ -39,7 +55,7 @@ class GoldenGeneratorTest {
             if (databaseFile.isFile) {
                 databaseFile.copyTo(sourcePath, overwrite = true)
             } else {
-                createGoldenDatabase(sourcePath)
+                createGoldenDatabase(sourcePath, populate)
                 writeIfAbsent(databaseFile, readDatabaseBytes(sourcePath))
             }
             val db = openDatabaseFile(sourcePath.absolutePath)
@@ -59,7 +75,7 @@ class GoldenGeneratorTest {
                     crypto = JcaBackupCrypto(),
                     files = JcaBackupFiles(File(temp, "backup-files")),
                     now = { GoldenData.CREATED_AT },
-                    openSnapshot = ::openDatabaseFile,
+                    openSnapshot = ::openSnapshotFile,
                     iterations = BackupFormat.DEFAULT_ITERATIONS,
                     dispatcher = dispatcher,
                 )
@@ -79,11 +95,14 @@ class GoldenGeneratorTest {
         }
     }
 
-    private suspend fun createGoldenDatabase(path: File) {
+    private suspend fun createGoldenDatabase(
+        path: File,
+        populate: suspend (BybbDatabase) -> Unit,
+    ) {
         assertFalse(path.exists(), "The golden database must start empty")
         val db = openDatabaseFile(path.absolutePath)
         try {
-            GoldenData.insertGolden(db)
+            populate(db)
         } finally {
             db.close()
         }

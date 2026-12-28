@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.core.intake.validRemindBeforeMinutes
 import io.github.guluevruslan.bybb.ui.common.SavedValues
 import io.github.guluevruslan.bybb.ui.common.savedMap
 import kotlinx.datetime.DayOfWeek
@@ -245,6 +246,7 @@ private fun saveDraft(draft: IntakeDraft, includeInitial: Boolean): HashMap<Stri
         "mode" to draft.reminder.mode?.let(::encodeDraftReminderMode),
         "nightRepeats" to draft.reminder.nightRepeats,
         "showName" to draft.reminder.showName,
+        "beforeMinutes" to draft.reminder.beforeMinutes,
     ),
 )
 
@@ -278,6 +280,7 @@ private fun restoreDraft(values: SavedValues): IntakeDraft? {
             mode = decodeDraftReminderMode(reminder.string("mode")),
             nightRepeats = reminder.boolean("nightRepeats") ?: false,
             showName = reminder.boolean("showName") ?: false,
+            beforeMinutes = validRemindBeforeMinutes(reminder.int("beforeMinutes")),
         ),
     )
 }

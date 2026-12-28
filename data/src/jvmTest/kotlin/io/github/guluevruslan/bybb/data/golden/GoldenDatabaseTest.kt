@@ -38,6 +38,7 @@ import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabaseFile
+import io.github.guluevruslan.bybb.data.openSnapshotFile
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -241,7 +242,7 @@ class GoldenDatabaseTest {
                             crypto = JcaBackupCrypto(),
                             files = files,
                             now = { GoldenData.CREATED_AT },
-                            openSnapshot = ::openDatabaseFile,
+                            openSnapshot = ::openSnapshotFile,
                             iterations = BackupFormat.MIN_ITERATIONS,
                             dispatcher = dispatcher,
                         )
@@ -250,7 +251,7 @@ class GoldenDatabaseTest {
                             "${dir.name}/${backup.name}",
                         )
                         try {
-                            val snapshotDb = openDatabaseFile(opened.handle.path)
+                            val snapshotDb = openSnapshotFile(opened.handle.path)
                             try {
                                 assertEquals(
                                     currentVersion,
@@ -345,7 +346,7 @@ class GoldenDatabaseTest {
                             crypto = JcaBackupCrypto(),
                             files = files,
                             now = { GoldenData.CREATED_AT },
-                            openSnapshot = ::openDatabaseFile,
+                            openSnapshot = ::openSnapshotFile,
                             iterations = BackupFormat.MIN_ITERATIONS,
                             dispatcher = dispatcher,
                         )
@@ -724,6 +725,11 @@ class GoldenDatabaseTest {
                 "$label: night repeats of intake $id",
             )
             assertEquals(bool(row, "show_name"), item.reminder.showName, "$label: show name of intake $id")
+            assertEquals(
+                (row["remind_before_minutes"] as? Number)?.toInt(),
+                item.reminder.beforeMinutes,
+                "$label: remind before of intake $id",
+            )
             val planRows = rows("intake_plan")
                 .filter { text(it, "item_id") == id }
                 .sortedBy { int(it, "from_day") }

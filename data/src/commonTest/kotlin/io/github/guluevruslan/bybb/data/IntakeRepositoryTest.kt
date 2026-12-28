@@ -134,6 +134,7 @@ class IntakeRepositoryTest {
                     mode = ReminderMode.Repeat(90),
                     nightRepeats = true,
                     showName = true,
+                    beforeMinutes = 15,
                 ),
             )
             val second = item(
@@ -165,6 +166,41 @@ class IntakeRepositoryTest {
             assertEquals("c", repo.saveItem(third))
 
             assertEquals(listOf(first, second, third), repo.items.first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun invalidStoredRemindBeforeMinutesReadsAsNullAndKeepsTheRow() = runTest {
+        val db = open()
+        try {
+            val dao = db.intakeDao()
+            val repo = IntakeRepository(db)
+            val fromDay = day1.toEpochDays().toInt()
+            val rows = listOf(
+                validItemRow("minus", fromDay, 0).copy(remindBeforeMinutes = -1),
+                validItemRow("zero", fromDay, 1).copy(remindBeforeMinutes = 0),
+                validItemRow("too-big", fromDay, 2).copy(remindBeforeMinutes = 1441),
+                validItemRow("one", fromDay, 3).copy(remindBeforeMinutes = 1),
+                validItemRow("max", fromDay, 4).copy(remindBeforeMinutes = 1440),
+            )
+            for (row in rows) dao.insertItem(row)
+            dao.insertPlans(rows.map { validPlanRow(it.id, fromDay) })
+            dao.insertTimes(
+                rows.map {
+                    IntakeTimeEntity(it.id, fromDay, timeMinutes = 8 * 60, amountMilli = 1000, meal = "ANY")
+                },
+            )
+            val items = repo.items.first().associateBy { it.id }
+            assertEquals(listOf("minus", "zero", "too-big", "one", "max"), items.keys.toList())
+            assertEquals(null, items.getValue("minus").reminder.beforeMinutes)
+            assertEquals(null, items.getValue("zero").reminder.beforeMinutes)
+            assertEquals(null, items.getValue("too-big").reminder.beforeMinutes)
+            assertEquals(1, items.getValue("one").reminder.beforeMinutes)
+            assertEquals(1440, items.getValue("max").reminder.beforeMinutes)
+            assertEquals(-1, dao.itemById("minus")?.remindBeforeMinutes)
+            assertEquals(1441, dao.itemById("too-big")?.remindBeforeMinutes)
         } finally {
             db.close()
         }

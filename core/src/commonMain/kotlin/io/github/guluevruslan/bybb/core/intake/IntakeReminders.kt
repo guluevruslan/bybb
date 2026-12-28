@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.intake
 
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -29,6 +30,16 @@ data class IntakeSnooze(val slot: IntakeSlot, val until: Instant)
 /** A reminder that fires at [at] for [slot], with the [lines] that are due in the window. */
 data class SlotReminder(val slot: IntakeSlot, val lines: List<IntakeLine>, val at: Instant)
 
+/**
+ * The first reminder moment of [slot] for this item: the planned moment minus
+ * [IntakeReminder.beforeMinutes]. Subtracting from the instant keeps a clock change
+ * inside the interval right.
+ */
+fun IntakeItem.firstReminderMoment(slot: IntakeSlot, zone: TimeZone): Instant {
+    val planned = LocalDateTime(slot.day, slot.time).toInstant(zone)
+    return planned - (reminder.beforeMinutes ?: 0).minutes
+}
+
 /** A notice about the course of an item, shown together with a slot. */
 sealed interface CourseNotice {
     val item: IntakeItem
@@ -54,7 +65,7 @@ fun intakeRemindersDue(
 ): List<SlotReminder> {
     if (!settings.on || after >= now) return emptyList()
     val firstDay = after.toLocalDateTime(zone).date.minus(DatePeriod(days = 2))
-    val lastDay = now.toLocalDateTime(zone).date
+    val lastDay = now.toLocalDateTime(zone).date.plus(DatePeriod(days = MAX_LEAD_DAYS))
     val result = mutableListOf<SlotReminder>()
     var day = firstDay
     while (day <= lastDay) {
@@ -100,7 +111,7 @@ fun nextIntakeReminderAt(
     val today = now.toLocalDateTime(zone).date
     var best: Instant? = null
     var day = today.minus(DatePeriod(days = 1))
-    repeat(3) {
+    repeat(3 + MAX_LEAD_DAYS) {
         val byTime = intakeDay(items, records, day, today).groupBy { it.time }
         for ((time, lines) in byTime) {
             val slot = IntakeSlot(day, time)
@@ -113,13 +124,12 @@ fun nextIntakeReminderAt(
         }
         day = day.plus(DatePeriod(days = 1))
     }
-    if (best != null) return best
-    val searchFrom = today.plus(DatePeriod(days = 2))
+    val searchFrom = today.plus(DatePeriod(days = 2 + MAX_LEAD_DAYS))
     for (item in items) {
         if (!item.reminder.on) continue
         val nextDay = item.nextIntakeDay(searchFrom) ?: continue
         val first = item.timesOn(nextDay).firstOrNull() ?: continue
-        val at = LocalDateTime(nextDay, first.time).toInstant(zone)
+        val at = item.firstReminderMoment(IntakeSlot(nextDay, first.time), zone)
         if (at > now && (best == null || at < best)) best = at
     }
     return best
@@ -166,6 +176,16 @@ fun noticesFor(
     notice.item.timesOn(slot.day).firstOrNull()?.time == slot.time
 }
 
+/**
+ * A course notice due at [at] for the intake day [day]; [at] can be on the day before
+ * [day] when the item has an advance reminder.
+ */
+data class DueCourseNotice(
+    val at: Instant,
+    val day: LocalDate,
+    val notice: CourseNotice,
+)
+
 /** Course notices firing in `(after, now]`, sorted by the moment they fire. */
 fun courseNoticesDue(
     items: List<IntakeItem>,
@@ -173,21 +193,21 @@ fun courseNoticesDue(
     after: Instant,
     now: Instant,
     zone: TimeZone,
-): List<Pair<Instant, CourseNotice>> {
+): List<DueCourseNotice> {
     if (!settings.course || after >= now) return emptyList()
     val firstDay = after.toLocalDateTime(zone).date.minus(DatePeriod(days = 2))
-    val lastDay = now.toLocalDateTime(zone).date
-    val result = mutableListOf<Pair<Instant, CourseNotice>>()
+    val lastDay = now.toLocalDateTime(zone).date.plus(DatePeriod(days = MAX_LEAD_DAYS))
+    val result = mutableListOf<DueCourseNotice>()
     var day = firstDay
     while (day <= lastDay) {
         for (notice in courseNotices(items, settings, day)) {
             val time = notice.item.timesOn(day).firstOrNull()?.time ?: continue
-            val at = LocalDateTime(day, time).toInstant(zone)
-            if (at > after && at <= now) result.add(at to notice)
+            val at = notice.item.firstReminderMoment(IntakeSlot(day, time), zone)
+            if (at > after && at <= now) result.add(DueCourseNotice(at, day, notice))
         }
         day = day.plus(DatePeriod(days = 1))
     }
-    return result.sortedBy { it.first }
+    return result.sortedBy { it.at }
 }
 
 /** The earliest course notice moment after [now], or null when there is none. */
@@ -201,16 +221,15 @@ fun nextCourseNoticeAt(
     val today = now.toLocalDateTime(zone).date
     var best: Instant? = null
     var day = today.minus(DatePeriod(days = 1))
-    repeat(3) {
+    repeat(3 + MAX_LEAD_DAYS) {
         for (notice in courseNotices(items, settings, day)) {
             val time = notice.item.timesOn(day).firstOrNull()?.time ?: continue
-            val at = LocalDateTime(day, time).toInstant(zone)
+            val at = notice.item.firstReminderMoment(IntakeSlot(day, time), zone)
             if (at > now && (best == null || at < best)) best = at
         }
         day = day.plus(DatePeriod(days = 1))
     }
-    if (best != null) return best
-    val fromDay = today.plus(DatePeriod(days = 2))
+    val fromDay = today.plus(DatePeriod(days = 2 + MAX_LEAD_DAYS))
     for (item in items) {
         if (!item.reminder.on) continue
         for (plan in item.plans) {
@@ -218,14 +237,14 @@ fun nextCourseNoticeAt(
                 val last = lastActiveDayOfPlan(item, plan) ?: continue
                 if (last >= fromDay) {
                     val time = item.timesOn(last).firstOrNull()?.time ?: continue
-                    val at = LocalDateTime(last, time).toInstant(zone)
+                    val at = item.firstReminderMoment(IntakeSlot(last, time), zone)
                     if (at > now && (best == null || at < best)) best = at
                 }
             }
             val breaks = plan.repeat as? IntakeRepeat.Breaks ?: continue
             val resume = nextResumeDay(item, plan, breaks, fromDay) ?: continue
             val time = item.timesOn(resume).firstOrNull()?.time ?: continue
-            val at = LocalDateTime(resume, time).toInstant(zone)
+            val at = item.firstReminderMoment(IntakeSlot(resume, time), zone)
             if (at > now && (best == null || at < best)) best = at
         }
     }
@@ -293,15 +312,17 @@ private fun lineMoments(
     val item = line.item
     if (!item.reminder.on) return emptyList()
     val planned = LocalDateTime(slot.day, slot.time).toInstant(zone)
-    val moments = mutableListOf(planned)
+    val before = (item.reminder.beforeMinutes ?: 0).minutes
+    val first = planned - before
+    val moments = mutableListOf(first)
     val mode = item.reminder.mode ?: settings.mode
     if (mode is ReminderMode.Repeat) {
         val step = mode.minutes.minutes
-        val limit = planned + 24.hours
-        val nextIntake = nextPlannedIntakeAfter(item, slot, planned, zone)
+        val limit = first + 24.hours
+        val nextIntake = nextFirstIntakeAfter(item, slot, planned, before, zone)
         var k = 1
-        while (k <= 96) {
-            val candidate = planned + step * k
+        while (true) {
+            val candidate = first + step * k
             if (candidate >= limit) break
             if (nextIntake != null && candidate >= nextIntake) break
             if (item.reminder.nightRepeats || !isNight(candidate, zone)) {
@@ -314,10 +335,11 @@ private fun lineMoments(
     return moments
 }
 
-private fun nextPlannedIntakeAfter(
+private fun nextFirstIntakeAfter(
     item: IntakeItem,
     slot: IntakeSlot,
     planned: Instant,
+    before: Duration,
     zone: TimeZone,
 ): Instant? {
     for (offset in 0..3) {
@@ -325,7 +347,10 @@ private fun nextPlannedIntakeAfter(
         var earliest: Instant? = null
         for (t in item.timesOn(day)) {
             val at = LocalDateTime(day, t.time).toInstant(zone)
-            if (at > planned && (earliest == null || at < earliest)) earliest = at
+            if (at > planned) {
+                val first = at - before
+                if (earliest == null || first < earliest) earliest = first
+            }
         }
         if (earliest != null) return earliest
     }
@@ -384,3 +409,4 @@ private fun lastActiveDayOfPlan(item: IntakeItem, plan: IntakePlan): LocalDate? 
 
 private const val MAX_COURSE_SEARCH_DAYS = 4000
 private const val MAX_RESUME_SEARCH_CYCLES = 4000
+private const val MAX_LEAD_DAYS = REMIND_BEFORE_MINUTES_MAX / 1440

@@ -52,6 +52,8 @@
     <string name="channel_intake_reminder">Supplement reminders</string>
     <string name="channel_intake_course">First and last day of intake</string>
     <string name="notification_intake_title">Time to take</string>
+    <string name="notification_intake_at_time">"At %1$s: "</string>
+    <string name="notification_intake_at_time_tomorrow">"Tomorrow at %1$s: "</string>
     <string name="notification_intake_late">Not marked yet, planned for %1$s</string>
     <string name="notification_intake_taken">Taken</string>
     <string name="notification_intake_take_all">Take all</string>
@@ -61,7 +63,9 @@
     <string name="notification_intake_meal_with">with food</string>
     <string name="notification_intake_meal_after">after food</string>
     <string name="notification_intake_course_last">The last intake is today</string>
+    <string name="notification_intake_course_last_tomorrow">The last intake is tomorrow</string>
     <string name="notification_intake_course_resumes">The break is over, intakes start again today</string>
+    <string name="notification_intake_course_resumes_tomorrow">The break is over, intakes start again tomorrow</string>
     <string name="notification_intake_course_public">First and last day of intake</string>
     <string name="notification_intake_unit_mg">mg</string>
     <string name="notification_intake_unit_g">g</string>

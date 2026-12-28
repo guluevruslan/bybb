@@ -81,10 +81,14 @@ object IntakeNotifications {
 
     fun showCourse(context: Context, notice: IntakeCourseNotification) {
         val localized = AppLanguage.localized(context)
-        val title = when (notice.kind) {
-            IntakeCourseTitle.LAST_DAY ->
+        val title = when {
+            notice.kind == IntakeCourseTitle.LAST_DAY && notice.tomorrow ->
+                localized.getString(R.string.notification_intake_course_last_tomorrow)
+            notice.kind == IntakeCourseTitle.LAST_DAY ->
                 localized.getString(R.string.notification_intake_course_last)
-            IntakeCourseTitle.RESUMES ->
+            notice.tomorrow ->
+                localized.getString(R.string.notification_intake_course_resumes_tomorrow)
+            else ->
                 localized.getString(R.string.notification_intake_course_resumes)
         }
         val builder = NotificationCompat.Builder(localized, SignalNotifications.CHANNEL_INTAKE_COURSE)
@@ -110,6 +114,17 @@ object IntakeNotifications {
     ): Notification {
         val lines = slot.lines.map { line -> lineText(context, line) }
         val itemIds = slot.lines.map { line -> line.itemId }.toTypedArray()
+        val prefix = when (slot.beforeTime) {
+            IntakeBeforeTime.NONE -> ""
+            IntakeBeforeTime.TODAY -> context.getString(
+                R.string.notification_intake_at_time,
+                formatTime24(slot.slot.time),
+            )
+            IntakeBeforeTime.TOMORROW -> context.getString(
+                R.string.notification_intake_at_time_tomorrow,
+                formatTime24(slot.slot.time),
+            )
+        }
         val title = when (slot.title) {
             IntakeSlotTitle.NORMAL -> context.getString(R.string.notification_intake_title)
             IntakeSlotTitle.LATE -> context.getString(
@@ -124,8 +139,8 @@ object IntakeNotifications {
             .setOnlyAlertOnce(silent)
             .setContentIntent(openIntakes(context, slot.slot.day))
             .setContentTitle(title)
-            .setContentText(lines.joinToString("; "))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
+            .setContentText(prefix + lines.joinToString("; "))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(prefix + lines.joinToString("\n")))
         builder.addExtras(Bundle().apply { putStringArray(EXTRA_ITEM_IDS, itemIds) })
         if (slot.showNames) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
