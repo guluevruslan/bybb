@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
+import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
 import io.github.guluevruslan.bybb.data.backup.BackupRepository
@@ -48,10 +49,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -61,7 +60,6 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
 
 /** Opens every golden database and backup with the current code and compares all values with expected.json. */
-@OptIn(ExperimentalCoroutinesApi::class)
 class GoldenDatabaseTest {
     private val goldenRoot = File(
         System.getProperty("bybb.goldenDir") ?: "src/jvmTest/resources/golden",
@@ -179,7 +177,7 @@ class GoldenDatabaseTest {
     }
 
     @Test
-    fun goldenDatabasesOpenAndMatchExpected() = runTest {
+    fun goldenDatabasesOpenAndMatchExpected() = databaseTest {
         val currentVersion = currentDatabaseVersion()
         for (dir in versionFolders()) {
             val version = dir.name.removePrefix("v").toInt()
@@ -213,8 +211,8 @@ class GoldenDatabaseTest {
     }
 
     @Test
-    fun goldenBackupsOpenRestoreAndMatchExpected() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun goldenBackupsOpenRestoreAndMatchExpected() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val currentVersion = currentDatabaseVersion()
         for (dir in versionFolders()) {
             val expected = readExpected(dir)
@@ -309,8 +307,8 @@ class GoldenDatabaseTest {
     }
 
     @Test
-    fun repositoriesReadGoldenDatabasesAndRestoredBackups() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun repositoriesReadGoldenDatabasesAndRestoredBackups() = databaseTest {
+        val dispatcher = Dispatchers.IO
         for (dir in versionFolders()) {
             val expected = readExpected(dir)
             val temp = Files.createTempDirectory("bybb-golden-repo-db").toFile()
