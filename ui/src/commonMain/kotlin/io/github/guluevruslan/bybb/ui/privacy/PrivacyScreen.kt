@@ -18,11 +18,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_backup_body
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_backup_system
+import io.github.guluevruslan.bybb.ui.generated.resources.privacy_backup_system_ios
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_backup_title
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_changes_body
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_changes_title
@@ -31,14 +34,19 @@ import io.github.guluevruslan.bybb.ui.generated.resources.privacy_children_title
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_contact
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_date
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_delete_body
+import io.github.guluevruslan.bybb.ui.generated.resources.privacy_delete_body_ios
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_delete_title
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_feedback_body
+import io.github.guluevruslan.bybb.ui.generated.resources.privacy_feedback_body_ios
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_feedback_title
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_intro
+import io.github.guluevruslan.bybb.ui.generated.resources.privacy_intro_ios
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_lead
+import io.github.guluevruslan.bybb.ui.generated.resources.privacy_lead_ios
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_open_browser
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_perm_alarms
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_perm_biometric
+import io.github.guluevruslan.bybb.ui.generated.resources.privacy_perm_biometric_ios
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_perm_foreground
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_perm_notifications
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_perm_reboot
@@ -62,6 +70,7 @@ fun PrivacyScreen(
     onOpenBrowser: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val ios = LocalPhoneSystem.current == PhoneSystem.IOS
     val guard = remember { PrivacyTapGuard() }
     SettingsScaffold(
         backTitle = backTitle,
@@ -80,8 +89,8 @@ fun PrivacyScreen(
             ),
             color = BybbTheme.colors.secondaryText,
         )
-        PrivacyParagraph(stringResource(Res.string.privacy_intro))
-        PrivacyLeadCard(stringResource(Res.string.privacy_lead))
+        PrivacyParagraph(stringResource(if (ios) Res.string.privacy_intro_ios else Res.string.privacy_intro))
+        PrivacyLeadCard(stringResource(if (ios) Res.string.privacy_lead_ios else Res.string.privacy_lead))
         PrivacySection(
             title = stringResource(Res.string.privacy_what_title),
             paragraphs = listOf(
@@ -93,23 +102,23 @@ fun PrivacyScreen(
             title = stringResource(Res.string.privacy_backup_title),
             paragraphs = listOf(
                 stringResource(Res.string.privacy_backup_body),
-                stringResource(Res.string.privacy_backup_system),
+                stringResource(if (ios) Res.string.privacy_backup_system_ios else Res.string.privacy_backup_system),
             ),
         )
         PrivacyHeading(stringResource(Res.string.privacy_permissions_title))
         PrivacyBullet(stringResource(Res.string.privacy_perm_notifications))
-        PrivacyBullet(stringResource(Res.string.privacy_perm_alarms))
-        PrivacyBullet(stringResource(Res.string.privacy_perm_foreground))
-        PrivacyBullet(stringResource(Res.string.privacy_perm_biometric))
-        PrivacyBullet(stringResource(Res.string.privacy_perm_reboot))
-        PrivacyBullet(stringResource(Res.string.privacy_perm_vibration))
+        if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_alarms))
+        if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_foreground))
+        PrivacyBullet(stringResource(if (ios) Res.string.privacy_perm_biometric_ios else Res.string.privacy_perm_biometric))
+        if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_reboot))
+        if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_vibration))
         PrivacySection(
             title = stringResource(Res.string.privacy_feedback_title),
-            paragraphs = listOf(stringResource(Res.string.privacy_feedback_body)),
+            paragraphs = listOf(stringResource(if (ios) Res.string.privacy_feedback_body_ios else Res.string.privacy_feedback_body)),
         )
         PrivacySection(
             title = stringResource(Res.string.privacy_delete_title),
-            paragraphs = listOf(stringResource(Res.string.privacy_delete_body)),
+            paragraphs = listOf(stringResource(if (ios) Res.string.privacy_delete_body_ios else Res.string.privacy_delete_body)),
         )
         PrivacySection(
             title = stringResource(Res.string.privacy_children_title),

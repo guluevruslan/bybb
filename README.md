@@ -42,7 +42,7 @@ Kotlin Multiplatform and Compose Multiplatform. The modules:
 
 ## Privacy
 
-[Privacy policy](docs/PRIVACY.md)
+[Privacy policy](docs/PRIVACY.md), [for iPhone](docs/PRIVACY_IOS.md)
 
 ## License
 
