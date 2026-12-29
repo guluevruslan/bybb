@@ -58,10 +58,15 @@ import io.github.guluevruslan.bybb.ui.generated.resources.privacy_what_storage
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_what_title
 import io.github.guluevruslan.bybb.ui.settings.SettingsScaffold
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+
+@Composable
+private fun textFor(android: StringResource, ios: StringResource): String =
+    stringResource(if (LocalPhoneSystem.current == PhoneSystem.IOS) ios else android)
 
 @Composable
 fun PrivacyScreen(
@@ -89,8 +94,8 @@ fun PrivacyScreen(
             ),
             color = BybbTheme.colors.secondaryText,
         )
-        PrivacyParagraph(stringResource(if (ios) Res.string.privacy_intro_ios else Res.string.privacy_intro))
-        PrivacyLeadCard(stringResource(if (ios) Res.string.privacy_lead_ios else Res.string.privacy_lead))
+        PrivacyParagraph(textFor(Res.string.privacy_intro, Res.string.privacy_intro_ios))
+        PrivacyLeadCard(textFor(Res.string.privacy_lead, Res.string.privacy_lead_ios))
         PrivacySection(
             title = stringResource(Res.string.privacy_what_title),
             paragraphs = listOf(
@@ -102,23 +107,23 @@ fun PrivacyScreen(
             title = stringResource(Res.string.privacy_backup_title),
             paragraphs = listOf(
                 stringResource(Res.string.privacy_backup_body),
-                stringResource(if (ios) Res.string.privacy_backup_system_ios else Res.string.privacy_backup_system),
+                textFor(Res.string.privacy_backup_system, Res.string.privacy_backup_system_ios),
             ),
         )
         PrivacyHeading(stringResource(Res.string.privacy_permissions_title))
         PrivacyBullet(stringResource(Res.string.privacy_perm_notifications))
         if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_alarms))
         if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_foreground))
-        PrivacyBullet(stringResource(if (ios) Res.string.privacy_perm_biometric_ios else Res.string.privacy_perm_biometric))
+        PrivacyBullet(textFor(Res.string.privacy_perm_biometric, Res.string.privacy_perm_biometric_ios))
         if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_reboot))
         if (!ios) PrivacyBullet(stringResource(Res.string.privacy_perm_vibration))
         PrivacySection(
             title = stringResource(Res.string.privacy_feedback_title),
-            paragraphs = listOf(stringResource(if (ios) Res.string.privacy_feedback_body_ios else Res.string.privacy_feedback_body)),
+            paragraphs = listOf(textFor(Res.string.privacy_feedback_body, Res.string.privacy_feedback_body_ios)),
         )
         PrivacySection(
             title = stringResource(Res.string.privacy_delete_title),
-            paragraphs = listOf(stringResource(if (ios) Res.string.privacy_delete_body_ios else Res.string.privacy_delete_body)),
+            paragraphs = listOf(textFor(Res.string.privacy_delete_body, Res.string.privacy_delete_body_ios)),
         )
         PrivacySection(
             title = stringResource(Res.string.privacy_children_title),
