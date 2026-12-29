@@ -85,6 +85,12 @@ compares the two. The app makes the plan again at every start, after every chang
   called from Kotlin: `BackupCipher.swift` implements `IosCipher` and is given to the shared code at the start.
 - Unfinished backups are in their own temporary folder, which is emptied at every start.
 
+## Differences in look and texts
+
+- `LocalPhoneSystem` tells the shared screens that they run on an iPhone. It is used only where the difference cannot be avoided.
+- The bottom bar adds no space of its own above the home indicator.
+- The privacy policy has its own texts and page, [PRIVACY_IOS.md](PRIVACY_IOS.md); a test compares the page with the app.
+
 ## To check on a real iPhone
 
 - Which 64 notifications iOS keeps when more are added: sources disagree, so the app never adds more.

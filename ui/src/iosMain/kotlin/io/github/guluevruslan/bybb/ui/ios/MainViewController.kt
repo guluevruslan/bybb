@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.ios
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,8 @@ import io.github.guluevruslan.bybb.ui.RepositoryBodyActions
 import io.github.guluevruslan.bybb.ui.RepositoryProgramActions
 import io.github.guluevruslan.bybb.ui.RepositorySettingActions
 import io.github.guluevruslan.bybb.ui.RepositoryWorkoutActions
+import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import io.github.guluevruslan.bybb.ui.start.StartFailure
 import io.github.guluevruslan.bybb.ui.start.StartScreen
@@ -121,51 +124,53 @@ private fun AppContent(ready: IosStart.Ready) {
     }
     // Texts are read again when the language changes.
     key(language) {
-        BybbApp(
-            state = state,
-            programs = repositories.programs.programs,
-            ownExercises = repositories.exercises.own,
-            workout = repositories.workouts.running,
-            exerciseNotes = repositories.workouts.exerciseNotes,
-            actions = programActions,
-            createExercise = repositories.exercises::create,
-            workoutActions = workoutActions,
-            today = today,
-            dark = dark,
-            now = Clock.System::now,
-            language = language,
-            lock = IosLock,
-            backupActions = ready.backup,
-            feedbackActions = IosFeedback,
-            exactTimeChoice = false,
-            notificationsEnabled = permission.allowed,
-            onNotificationSettings = allowNotifications,
-            onSystemNotificationSettings = ::openNotificationSettings,
-            askNotifications = !asked,
-            onNotificationsAnswer = { enable ->
-                asked = true
-                scope.launch { repositories.settings.setNotificationsAsked() }
-                if (enable) allowNotifications()
-            },
-            onEnableNotifications = allowNotifications,
-            startProgramId = startProgram,
-            onStartProgramHandled = { IosLinks.startProgram.value = null },
-            openIntakesDay = openIntakesDay,
-            onOpenIntakesHandled = { IosLinks.openIntakesDay.value = null },
-            onKeepScreenOn = { keep -> UIApplication.sharedApplication.idleTimerDisabled = keep },
-            finishedWorkout = repositories.workouts::finishedWorkout,
-            bestBefore = repositories.workouts::bestBefore,
-            bestSets = repositories.workouts::bestSets,
-            history = repositories.workouts.history,
-            settings = repositories.settings.settings,
-            notifications = repositories.settings.notifications,
-            settingActions = settingActions,
-            bodyProfile = repositories.body.profile,
-            bodyRecords = repositories.body.records,
-            bodyActions = bodyActions,
-            foodSource = foodSource,
-            intakeSource = intakeSource,
-        )
+        CompositionLocalProvider(LocalPhoneSystem provides PhoneSystem.IOS) {
+            BybbApp(
+                state = state,
+                programs = repositories.programs.programs,
+                ownExercises = repositories.exercises.own,
+                workout = repositories.workouts.running,
+                exerciseNotes = repositories.workouts.exerciseNotes,
+                actions = programActions,
+                createExercise = repositories.exercises::create,
+                workoutActions = workoutActions,
+                today = today,
+                dark = dark,
+                now = Clock.System::now,
+                language = language,
+                lock = IosLock,
+                backupActions = ready.backup,
+                feedbackActions = IosFeedback,
+                exactTimeChoice = false,
+                notificationsEnabled = permission.allowed,
+                onNotificationSettings = allowNotifications,
+                onSystemNotificationSettings = ::openNotificationSettings,
+                askNotifications = !asked,
+                onNotificationsAnswer = { enable ->
+                    asked = true
+                    scope.launch { repositories.settings.setNotificationsAsked() }
+                    if (enable) allowNotifications()
+                },
+                onEnableNotifications = allowNotifications,
+                startProgramId = startProgram,
+                onStartProgramHandled = { IosLinks.startProgram.value = null },
+                openIntakesDay = openIntakesDay,
+                onOpenIntakesHandled = { IosLinks.openIntakesDay.value = null },
+                onKeepScreenOn = { keep -> UIApplication.sharedApplication.idleTimerDisabled = keep },
+                finishedWorkout = repositories.workouts::finishedWorkout,
+                bestBefore = repositories.workouts::bestBefore,
+                bestSets = repositories.workouts::bestSets,
+                history = repositories.workouts.history,
+                settings = repositories.settings.settings,
+                notifications = repositories.settings.notifications,
+                settingActions = settingActions,
+                bodyProfile = repositories.body.profile,
+                bodyRecords = repositories.body.records,
+                bodyActions = bodyActions,
+                foodSource = foodSource,
+                intakeSource = intakeSource,
+            )
+        }
     }
 }
 

@@ -95,6 +95,8 @@ import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
+import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.common.settleWait
@@ -210,6 +212,7 @@ import io.github.guluevruslan.bybb.ui.past.EditPastPage
 import io.github.guluevruslan.bybb.ui.past.PastEditController
 import io.github.guluevruslan.bybb.ui.picker.PickerHost
 import io.github.guluevruslan.bybb.ui.picker.PickerOwner
+import io.github.guluevruslan.bybb.ui.privacy.PRIVACY_IOS_URL
 import io.github.guluevruslan.bybb.ui.privacy.PRIVACY_URL
 import io.github.guluevruslan.bybb.ui.privacy.PrivacyScreen
 import io.github.guluevruslan.bybb.ui.program.ProgramPages
@@ -1646,11 +1649,14 @@ fun BybbApp(
                                     }
 
                                     AppScreen.Privacy -> {
+                                        val ios = LocalPhoneSystem.current == PhoneSystem.IOS
                                         PrivacyScreen(
                                             backTitle = originTitle(state.originOf(AppScreen.Privacy)),
                                             onBack = state::back,
                                             onOpenBrowser = {
-                                                val opened = feedbackActions.openLink(PRIVACY_URL)
+                                                val opened = feedbackActions.openLink(
+                                                    if (ios) PRIVACY_IOS_URL else PRIVACY_URL,
+                                                )
                                                 if (!opened) showMessage(feedbackLinkFailed)
                                                 opened
                                             },
