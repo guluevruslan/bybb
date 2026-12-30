@@ -58,7 +58,19 @@ targets:
           # Without the Android SDK Gradle builds only the shared modules.
           unset ANDROID_HOME ANDROID_SDK_ROOT
           # Xcode does not read the shell profile: take Java 21 when the Mac has several versions.
-          if java21="$(/usr/libexec/java_home -v 21 2>/dev/null)"; then
-            export JAVA_HOME="$java21"
+          # SDKMAN keeps its versions in the home folder, where java_home does not look.
+          java21=""
+          for home in "$(/usr/libexec/java_home -v 21 2>/dev/null)" "$HOME"/.sdkman/candidates/java/21* \
+            "$HOME/.sdkman/candidates/java/current"; do
+            if [ -x "$home/bin/java" ] && "$home/bin/java" -version 2>&1 | grep -q 'version "21'; then
+              java21="$home"
+              break
+            fi
+          done
+          if [ -z "$java21" ]; then
+            echo "error: Java 21 is not found. Install it: brew install --cask temurin@21"
+            exit 1
           fi
+          export JAVA_HOME="$java21"
+          echo "Java: $JAVA_HOME"
           ./gradlew -Pios=true "-Dorg.gradle.jvmargs=-Xmx3g" :ui:embedAndSignAppleFrameworkForXcode
