@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.ui.common.ColoredTop
 import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -190,6 +191,7 @@ private fun SummaryHeader(
         lineHeight = 48.sp,
         color = textColor,
     )
+    ColoredTop(light = textColor != Color.White)
     Column(
         modifier = Modifier
             .fillMaxWidth()

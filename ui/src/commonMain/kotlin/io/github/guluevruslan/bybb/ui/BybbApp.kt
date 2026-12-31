@@ -45,8 +45,6 @@ import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
-import io.github.guluevruslan.bybb.core.color.ProgramColor
-import io.github.guluevruslan.bybb.core.color.figureColors
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.history.YearMonth
@@ -98,6 +96,7 @@ import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
 import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.LocalScreenTop
 import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
@@ -360,6 +359,7 @@ fun BybbApp(
         CompositionLocalProvider(
             LocalBottomNavigation provides navigation,
             LocalWeightUnit provides appSettings.weightUnit,
+            LocalScreenTop provides state.screenTop,
         ) {
             val colors = BybbTheme.colors
             val typography = BybbTheme.typography
@@ -527,9 +527,6 @@ fun BybbApp(
             }
             val workoutReady = workoutLoaded.value
             val currentWorkout = workoutValue.value
-            val workoutColor = currentWorkout?.color
-            val workoutTopIsLight = workoutColor != null && figureColors(workoutColor).text != ProgramColor.WHITE
-            SideEffect { state.workoutTopIsLight = workoutTopIsLight }
 
             val notificationConfirmedState = remember(notifications) {
                 mutableStateOf(NotificationSettings())

@@ -43,17 +43,20 @@ fun prepareApp(cipher: IosCipher) {
     IosScreenState.listen()
 }
 
-/** The whole app as one view controller, called from the Swift shell. */
-fun mainViewController(): UIViewController {
+/**
+ * The whole app as one view controller, called from the Swift shell. [onStatusBar] gets true
+ * when the clock and the battery of the phone have to be dark.
+ */
+fun mainViewController(onStatusBar: (Boolean) -> Unit): UIViewController {
     IosApp.open()
-    return ComposeUIViewController { IosContent() }
+    return ComposeUIViewController { IosContent(onStatusBar) }
 }
 
 @Composable
-private fun IosContent() {
+private fun IosContent(onStatusBar: (Boolean) -> Unit) {
     val start by IosApp.start.collectAsState()
     when (val state = start) {
-        is IosStart.Ready -> AppContent(state)
+        is IosStart.Ready -> AppContent(state, onStatusBar)
         is IosStart.Failed -> BybbTheme(dark = isSystemInDarkTheme()) {
             StartScreen(
                 failure = if (state.noSpace) StartFailure.NO_SPACE else StartFailure.OTHER,
@@ -75,7 +78,7 @@ private fun IosContent() {
 }
 
 @Composable
-private fun AppContent(ready: IosStart.Ready) {
+private fun AppContent(ready: IosStart.Ready, onStatusBar: (Boolean) -> Unit) {
     val repositories = ready.repositories
     val notifications = ready.notifications
     val scope = rememberCoroutineScope()
@@ -127,6 +130,8 @@ private fun AppContent(ready: IosStart.Ready) {
     }
     // The swipe from the left edge does the same as the back button of Android.
     val locked = IosLock.locked
+    val darkIcons = state.darkStatusBarIcons(darkTheme = dark, locked = locked)
+    LaunchedEffect(darkIcons) { onStatusBar(darkIcons) }
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = !locked && state.canGoBack,

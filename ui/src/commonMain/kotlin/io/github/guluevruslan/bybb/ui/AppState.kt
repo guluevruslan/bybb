@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyState
 import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
 import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.card.CardState
+import io.github.guluevruslan.bybb.ui.common.ScreenTop
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.food.FoodState
 import io.github.guluevruslan.bybb.ui.intake.IntakePage
@@ -178,9 +179,11 @@ class AppState internal constructor(
             (screen == AppScreen.Food && food.canGoBack()) ||
             (screen == AppScreen.Intakes && intake.canGoBack())
 
-    /** The program of the workout in progress has a light color, so the top of its screens needs dark system icons. */
-    var workoutTopIsLight by mutableStateOf(false)
-        internal set
+    internal val screenTop = ScreenTop()
+
+    /** The clock and the battery of the phone are dark: the top of the current screen is light. */
+    fun darkStatusBarIcons(darkTheme: Boolean, locked: Boolean): Boolean =
+        screenTop.light.takeUnless { locked } ?: !darkTheme
 
     var colorSheet by mutableStateOf(colorSheet)
 
