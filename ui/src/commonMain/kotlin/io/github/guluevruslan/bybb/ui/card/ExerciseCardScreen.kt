@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.data.BestSet
+import io.github.guluevruslan.bybb.ui.common.ColoredTop
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -180,6 +181,7 @@ private fun CardTop(
 ) {
     val colors = BybbTheme.colors
     val onPrimary = MaterialTheme.colorScheme.onPrimary
+    ColoredTop(light = false)
     Column(
         modifier = Modifier
             .fillMaxWidth()

@@ -55,6 +55,7 @@ import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
+import io.github.guluevruslan.bybb.ui.common.ColoredTop
 import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.common.workoutColors
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -254,6 +255,7 @@ private fun ActivityTop(
         fontFeatureSettings = "tnum",
     )
     val howTo = stringResource(Res.string.how_to)
+    ColoredTop(light = colors.text != Color.White)
     Column(
         modifier = Modifier
             .fillMaxWidth()

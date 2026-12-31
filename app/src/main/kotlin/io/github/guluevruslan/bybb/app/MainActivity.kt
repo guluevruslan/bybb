@@ -47,7 +47,6 @@ import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.signals
 import io.github.guluevruslan.bybb.data.trainingDaysRule
-import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.RepositoryBodyActions
 import io.github.guluevruslan.bybb.ui.RepositoryProgramActions
@@ -297,11 +296,7 @@ class MainActivity : ComponentActivity() {
                 ThemeChoice.DARK -> true
             }
             val view = LocalView.current
-            val lightStatusBars = when (state.screen) {
-                AppScreen.Log, AppScreen.Activity -> state.workoutTopIsLight
-                AppScreen.Card, AppScreen.Summary -> false
-                else -> !dark
-            }
+            val lightStatusBars = state.darkStatusBarIcons(darkTheme = dark, locked = lockController.locked)
             val lightNavigationBars = !dark
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)

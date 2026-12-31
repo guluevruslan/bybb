@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -814,6 +815,39 @@ class LogAppTest {
             clock.render(scene)
             assertEquals(AppScreen.Workout, state.screen)
             assertNull(state.log)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun statusBarIconsFollowTheColoredTop() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", "p1", "Ноги", listOf(item)).copy(color = ProgramColor(0xFFC61A))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            clock.settle(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            assertTrue(state.darkStatusBarIcons(darkTheme = true, locked = false), "Yellow top in the dark theme")
+            assertFalse(state.darkStatusBarIcons(darkTheme = true, locked = true), "The lock hides the yellow top")
+
+            clickNode(scene, clock, scene.nodeByDescription("Как делать"))
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertFalse(state.darkStatusBarIcons(darkTheme = false, locked = false), "Blue top in the light theme")
+
+            state.back()
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+            assertTrue(state.darkStatusBarIcons(darkTheme = false, locked = false), "No top in the light theme")
+            assertFalse(state.darkStatusBarIcons(darkTheme = true, locked = false), "No top in the dark theme")
         } finally {
             scene.closeFrames()
         }
