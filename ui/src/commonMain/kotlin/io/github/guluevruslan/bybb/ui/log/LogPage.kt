@@ -60,7 +60,7 @@ internal fun LogPage(
         name = entry.name(localeLanguage),
         move = figureMove(entry.move),
         last = logLastText(kind, item.last, today, draft.unit),
-        header = LogHeader(workout.name, workout.startedAt),
+        header = LogHeader(workout.name, workout.startedAt, workout.color),
         slots = slots,
         draft = draft,
         canCorrect = effectiveSets.isNotEmpty(),

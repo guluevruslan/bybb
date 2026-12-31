@@ -876,7 +876,7 @@
     <string name="backup_running_note">Идущая тренировка в файл не попадёт</string>
     <string name="backup_protect">Защитить паролем</string>
     <string name="backup_save">Сохранить в файл</string>
-    <string name="backup_finish_first">Сначала завершите тренировку</string>
+    <string name="backup_finish_first">Чтобы восстановить данные, завершите тренировку</string>
     <string name="backup_password_title">Пароль для файла</string>
     <string name="backup_password_warning">Запомните или запишите его: если забыть, файл уже никто не откроет.</string>
     <string name="backup_password_placeholder">Не короче 6 символов</string>

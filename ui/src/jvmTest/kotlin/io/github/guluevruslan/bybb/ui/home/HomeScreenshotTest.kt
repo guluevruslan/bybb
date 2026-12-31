@@ -130,6 +130,16 @@ class HomeScreenshotTest {
     }
 
     @Test
+    fun runningCardHasTheColorOfItsProgram() = ProgramColor.MAIN.drop(1).forEachIndexed { index, color ->
+        screenshots(
+            name = "home-running-color-${index + 2}-ru",
+            screens = listOf(TestScreen.PHONE360, TestScreen.NORMAL_DARK),
+        ) {
+            HomeContent(runningState.copy(running = running.copy(color = color)))
+        }
+    }
+
+    @Test
     fun homeFirstRu() = screenshots("home-first-ru") {
         HomeContent(firstState)
     }

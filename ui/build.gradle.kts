@@ -66,6 +66,11 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        if (ios) {
+            iosMain.dependencies {
+                implementation(libs.navigationevent.compose)
+            }
+        }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)

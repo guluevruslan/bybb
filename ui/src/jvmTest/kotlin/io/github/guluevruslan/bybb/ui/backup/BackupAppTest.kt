@@ -660,7 +660,7 @@ class BackupAppTest {
             assertTrue(
                 h.scene.nodes().any { it.text() == "Идущая тренировка в файл не попадёт" },
             )
-            assertTrue(h.scene.nodes().any { it.text() == "Сначала завершите тренировку" })
+            assertTrue(h.scene.nodes().any { it.text() == "Чтобы восстановить данные, завершите тренировку" })
             h.backup.pickResult = BackupPickResult.Picked(
                 h.backup.plainFile(BackupCounts(0, 0, 0, 0, 0), fileCreatedAt),
             )
@@ -1163,7 +1163,7 @@ class BackupAppTest {
             h.backup.restoreFailure = io.github.guluevruslan.bybb.data.backup.WorkoutRunningException()
             h.clickText("Заменить")
             h.waitUntil {
-                h.scene.nodes().any { it.text() == "Сначала завершите тренировку" }
+                h.scene.nodes().any { it.text() == "Чтобы восстановить данные, завершите тренировку" }
             }
             assertEquals(BackupBusy.NONE, h.state.backup.busy)
         } finally {

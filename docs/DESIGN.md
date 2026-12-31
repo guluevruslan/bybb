@@ -317,7 +317,8 @@ Proposed, to be confirmed on the mockups:
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
   the picture. Creating a program: name, color and exercises. The name
   is typed right in the coloured card, there is no separate field. Later (minor): choosing the picture of
-  the program; the person can choose its picture, by default it is the figure of its first exercise. The program color marks its workouts in the calendar.
+  the program; the person can choose its picture, by default it is the figure of its first exercise. The program color marks its workouts in the calendar
+  and fills the card of the workout in progress and the top of the screens for logging a set and an activity.
   Coming days of a schedule are shown in the same color, but pale; a missed day stays empty.
   Every marked day is a ring with the number in the middle, divided by the colors of its workouts; planned ones are pale
   arcs. A tap on a day with several finished workouts opens their list.

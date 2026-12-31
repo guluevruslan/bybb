@@ -850,7 +850,7 @@
     <string name="backup_running_note">The running workout is not included</string>
     <string name="backup_protect">Protect with a password</string>
     <string name="backup_save">Save to a file</string>
-    <string name="backup_finish_first">Finish the workout first</string>
+    <string name="backup_finish_first">To restore, finish the workout first</string>
     <string name="backup_password_title">Password for the file</string>
     <string name="backup_password_warning">Remember or write it down: if you forget, no one will be able to open the file.</string>
     <string name="backup_password_placeholder">At least 6 characters</string>

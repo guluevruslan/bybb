@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,17 +58,18 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.common.delayThenFrame
+import io.github.guluevruslan.bybb.ui.common.workoutColors
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.figure.Figure
-import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.how_to
 import io.github.guluevruslan.bybb.ui.generated.resources.log_after_stop
@@ -114,14 +114,12 @@ import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
-private val FigureFar = Color(0xFFA9B6F2)
-private val FigureAccent = Color(0xFFFF5A4F)
-private val FigurePlate = Color(0xFFFFC61A)
 private val RestBarText = Color(0xFF17181A)
 
 data class LogHeader(
     val workoutName: String,
     val startedAt: Instant,
+    val color: ProgramColor = ProgramColor.MAIN.first(),
 )
 
 enum class LogSlotKind {
@@ -500,9 +498,8 @@ private fun LogTop(
     onCard: () -> Unit,
     now: () -> Instant,
 ) {
-    val colors = BybbTheme.colors
+    val colors = workoutColors(state.header.color)
     val typography = BybbTheme.typography
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
     val clockStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W700,
@@ -514,7 +511,7 @@ private fun LogTop(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.primaryFill)
+            .background(colors.fill)
             .statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -528,7 +525,7 @@ private fun LogTop(
             ScreenHeader(
                 title = state.header.workoutName,
                 onBack = onBack,
-                color = onPrimary,
+                color = colors.text,
                 trailing = {
                     // ScreenHeader has 8 dp end padding; another 8 dp put the
                     // trailing text on the 16 dp line of the content below.
@@ -540,7 +537,7 @@ private fun LogTop(
                                     Format.duration(remainingSeconds(state.rest, nowTime)),
                                 ),
                                 style = clockStyle,
-                                color = onPrimary,
+                                color = colors.text,
                                 maxLines = 1,
                             )
                         } else {
@@ -548,7 +545,7 @@ private fun LogTop(
                                 startedAt = state.header.startedAt,
                                 now = now,
                                 style = clockStyle,
-                                color = onPrimary,
+                                color = colors.text,
                             )
                         }
                     }
@@ -564,12 +561,7 @@ private fun LogTop(
                 ) {
                     Figure(
                         move = state.move,
-                        colors = FigureColors(
-                            body = onPrimary,
-                            far = FigureFar,
-                            accent = FigureAccent,
-                            plate = FigurePlate,
-                        ),
+                        colors = colors.figure,
                         animated = true,
                         modifier = Modifier.fillMaxSize(),
                     )

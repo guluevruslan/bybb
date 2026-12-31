@@ -12,6 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.ComposeUIViewController
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.BybbApp
@@ -122,6 +125,13 @@ private fun AppContent(ready: IosStart.Ready) {
         ThemeChoice.LIGHT -> false
         ThemeChoice.DARK -> true
     }
+    // The swipe from the left edge does the same as the back button of Android.
+    val locked = IosLock.locked
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = !locked && state.canGoBack,
+        onBackCompleted = state::back,
+    )
     // Texts are read again when the language changes.
     key(language) {
         CompositionLocalProvider(LocalPhoneSystem provides PhoneSystem.IOS) {

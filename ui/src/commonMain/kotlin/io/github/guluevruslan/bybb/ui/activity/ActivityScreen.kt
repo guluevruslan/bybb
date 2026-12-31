@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,12 +56,12 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.ui.common.delayThenFrame
+import io.github.guluevruslan.bybb.ui.common.workoutColors
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
-import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_continue
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_first_time
@@ -86,10 +85,6 @@ import io.github.guluevruslan.bybb.ui.workout.setText
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
-
-private val FigureFar = Color(0xFFA9B6F2)
-private val FigureAccent = Color(0xFFFF5A4F)
-private val FigurePlate = Color(0xFFFFC61A)
 
 @Composable
 fun ActivityScreen(
@@ -249,9 +244,8 @@ private fun ActivityTop(
     onCard: () -> Unit,
     now: () -> Instant,
 ) {
-    val colors = BybbTheme.colors
+    val colors = workoutColors(state.header.color)
     val typography = BybbTheme.typography
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
     val clockStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W700,
@@ -263,7 +257,7 @@ private fun ActivityTop(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.primaryFill)
+            .background(colors.fill)
             .statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -278,14 +272,14 @@ private fun ActivityTop(
             ScreenHeader(
                 title = state.header.workoutName,
                 onBack = onBack,
-                color = onPrimary,
+                color = colors.text,
                 trailing = {
                     Box(modifier = Modifier.padding(end = 8.dp)) {
                         WorkoutClock(
                             startedAt = state.header.startedAt,
                             now = now,
                             style = clockStyle,
-                            color = onPrimary,
+                            color = colors.text,
                         )
                     }
                 },
@@ -300,12 +294,7 @@ private fun ActivityTop(
                 ) {
                     Figure(
                         move = state.move,
-                        colors = FigureColors(
-                            body = onPrimary,
-                            far = FigureFar,
-                            accent = FigureAccent,
-                            plate = FigurePlate,
-                        ),
+                        colors = colors.figure,
                         animated = true,
                         modifier = Modifier.fillMaxSize(),
                     )

@@ -261,6 +261,13 @@ class HomeMappingTest {
         )
     }
 
+    @Test
+    fun runningCardHasTheColorOfTheWorkout() {
+        val yellow = ProgramColor(0xFFC61A)
+        val workout = runningWorkout(runningItem("row")).copy(color = yellow)
+        assertEquals(yellow, homeState(emptyList(), today, library, workout).running?.color)
+    }
+
     private fun runningWorkout(vararg items: WorkoutItem) = Workout(
         id = "w1",
         programId = "p1",

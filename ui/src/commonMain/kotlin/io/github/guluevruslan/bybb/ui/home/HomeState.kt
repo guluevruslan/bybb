@@ -17,6 +17,7 @@ data class RunningWorkout(
     val done: Int,
     val total: Int,
     val move: FigureMove,
+    val color: ProgramColor = ProgramColor.MAIN.first(),
 )
 
 data class ProgramCard(

@@ -89,6 +89,7 @@ compares the two. The app makes the plan again at every start, after every chang
 
 - `LocalPhoneSystem` tells the shared screens that they run on an iPhone. It is used only where the difference cannot be avoided.
 - The bottom bar adds no space of its own above the home indicator.
+- The swipe from the left edge does the same as the back button of Android; the screen changes at the end of the swipe.
 - The privacy policy has its own texts and page, [PRIVACY_IOS.md](PRIVACY_IOS.md); a test compares the page with the app.
 
 ## To check on a real iPhone
