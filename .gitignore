@@ -21,3 +21,6 @@ iosApp/bybb/Info.plist
 /REVIEW.md
 /tasks/
 /.claude/
+
+# The Apple team of the owner
+iosApp/Local.xcconfig

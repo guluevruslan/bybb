@@ -5,6 +5,9 @@ options:
   deploymentTarget:
     iOS: "16.0"
   developmentLanguage: en
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -40,6 +43,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru]
         LSApplicationQueriesSchemes: [mailto]
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
+        # Passwords of backups use only the encryption of iOS itself.
+        ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: Opens the diary when the app lock is on.
         # Compose draws at the full rate of the screen.
         CADisableMinimumFrameDurationOnPhone: true

@@ -61,6 +61,15 @@ class StoreScreenshotTest {
     private val ru = Locale.forLanguageTag("ru")
     private val enLocale = Locale.ENGLISH
 
+    /** The picture sizes the stores ask for. */
+    private class Store(val prefix: String, val width: Int, val height: Int, val density: Float)
+
+    private val stores = listOf(
+        Store("store", width = 1080, height = 2160, density = 1080f / 390f),
+        // iPhone of 6.9 inches, the App Store makes the smaller sizes from it.
+        Store("appstore", width = 1320, height = 2868, density = 3f),
+    )
+
     private fun text(english: Boolean, ruText: String, enText: String): String =
         if (english) enText else ruText
 
@@ -73,15 +82,17 @@ class StoreScreenshotTest {
         content: @Composable (Boolean) -> Unit,
     ) {
         for ((locale, english) in listOf(ru to false, enLocale to true)) {
-            screenshot(
-                fileName = "store-$number-$name-${if (english) "en" else "ru"}.png",
-                width = 1080,
-                height = 2160,
-                density = 1080f / 390f,
-                dark = dark,
-                locale = locale,
-            ) {
-                content(english)
+            for (store in stores) {
+                screenshot(
+                    fileName = "${store.prefix}-$number-$name-${if (english) "en" else "ru"}.png",
+                    width = store.width,
+                    height = store.height,
+                    density = store.density,
+                    dark = dark,
+                    locale = locale,
+                ) {
+                    content(english)
+                }
             }
         }
     }

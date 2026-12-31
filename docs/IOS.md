@@ -40,7 +40,7 @@ differences.
 5. **Lock and settings.** Face ID, hidden content in the app switcher, theme, language, screen kept on during a workout.
 6. **Backup.** Encryption, file window; the same golden files are read by both systems.
 7. **Look.** All screens on small and big iPhones, safe areas, keyboard, swipe back, VoiceOver.
-8. **TestFlight.** The Apple account, the workflow for tags `ios-*`, the test on a real iPhone.
+8. **TestFlight.** The Apple account, the first upload from Xcode, the test on a real iPhone, see [APPSTORE.md](appstore/APPSTORE.md).
 
 Steps 1 to 7 need nothing from Apple.
 
