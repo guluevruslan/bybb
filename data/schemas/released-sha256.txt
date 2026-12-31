@@ -1,3 +1,4 @@
 # SHA-256 of released schema files. A released schema is never edited; raise the database version instead.
 b503335dc52f706ee67bd43e3367f16cf4dc60f0035c5548cbdea2b60c45ebb5  io.github.guluevruslan.bybb.data.BybbDatabase/1.json
 031d7367ed240c4d76328eb5499cdd900feee073c383f7c64be032b38e70f3ac  io.github.guluevruslan.bybb.data.BybbDatabase/2.json
+bc030b14381df4ee3b18056075671f13e7f5e871574512f5ec4cb41cc6bc2411  io.github.guluevruslan.bybb.data.BybbDatabase/3.json
