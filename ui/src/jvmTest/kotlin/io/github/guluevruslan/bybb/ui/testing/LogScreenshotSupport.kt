@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.testing
 
 import androidx.compose.runtime.Composable
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -57,11 +58,12 @@ internal fun logState(
     timer: SetTimer? = null,
     prepSeconds: Int = 5,
     showWarmUp: Boolean = true,
+    color: ProgramColor = ProgramColor.MAIN.first(),
 ): LogState = LogState(
     name = name,
     move = move,
     last = last,
-    header = LogHeader(workoutName, startedAt),
+    header = LogHeader(workoutName, startedAt, color),
     slots = slots,
     draft = draft,
     canCorrect = canCorrect,

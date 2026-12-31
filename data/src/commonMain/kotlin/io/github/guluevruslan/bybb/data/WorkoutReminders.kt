@@ -56,6 +56,34 @@ fun List<Program>.remindersDue(
 }
 
 /**
+ * All reminders of the programs in (now, until], ordered by [WorkoutReminder.at] and then
+ * by the order of the list. For a system that needs its notifications planned ahead.
+ */
+fun List<Program>.remindersAhead(
+    now: Instant,
+    until: Instant,
+    zone: TimeZone,
+): List<WorkoutReminder> {
+    val start = startOfDay(now.toLocalDateTime(zone).date + DatePeriod(days = -1))
+    val stopDate = until.toLocalDateTime(zone).date + DatePeriod(days = 1)
+    return flatMap { program ->
+        val schedule = program.schedule ?: return@flatMap emptyList()
+        schedule.plannedFrom(start, program.lastWorkout, program.skippedDays)
+            .takeWhile { planned -> planned.at.date <= stopDate }
+            .map { planned ->
+                WorkoutReminder(
+                    program = program,
+                    at = planned.at.toInstant(zone),
+                    day = planned.day,
+                    time = schedule.timeOn(planned.day),
+                )
+            }
+            .filter { reminder -> reminder.at > now && reminder.at <= until }
+            .toList()
+    }.sortedBy { it.at }
+}
+
+/**
  * Planned reminders of [schedule] in local time, starting strictly after [start].
  * The cursor always moves forward in local time, so this never loops.
  */

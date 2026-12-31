@@ -1,0 +1,76 @@
+# The Xcode project is made from this file: cd iosApp && xcodegen generate
+name: bybb
+options:
+  bundleIdPrefix: io.github.guluevruslan
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The Gradle phase writes outside the sandbox of the build.
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+targets:
+  bybb:
+    type: application
+    platform: iOS
+    sources:
+      - path: bybb
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.guluevruslan.bybb
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The shared code has no target for Intel simulators.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../ui/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -framework
+          - BybbUi
+    info:
+      path: bybb/Info.plist
+      properties:
+        CFBundleDisplayName: bybb
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, ru]
+        LSApplicationQueriesSchemes: [mailto]
+        NSFaceIDUsageDescription: Opens the diary when the app lock is on.
+        # Compose draws at the full rate of the screen.
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    preBuildScripts:
+      - name: Shared Kotlin code
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          cd "$SRCROOT/.."
+          # Without the Android SDK Gradle builds only the shared modules.
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          # Xcode does not read the shell profile: take Java 21 when the Mac has several versions.
+          # SDKMAN keeps its versions in the home folder, where java_home does not look.
+          java21=""
+          for home in "$(/usr/libexec/java_home -v 21 2>/dev/null)" "$HOME"/.sdkman/candidates/java/21* \
+            "$HOME/.sdkman/candidates/java/current"; do
+            if [ -x "$home/bin/java" ] && "$home/bin/java" -version 2>&1 | grep -q 'version "21'; then
+              java21="$home"
+              break
+            fi
+          done
+          if [ -z "$java21" ]; then
+            echo "error: Java 21 is not found. Install it: brew install --cask temurin@21"
+            exit 1
+          fi
+          export JAVA_HOME="$java21"
+          echo "Java: $JAVA_HOME"
+          ./gradlew -Pios=true "-Dorg.gradle.jvmargs=-Xmx3g" :ui:embedAndSignAppleFrameworkForXcode

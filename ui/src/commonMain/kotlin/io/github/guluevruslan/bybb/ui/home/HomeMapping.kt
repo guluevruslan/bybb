@@ -44,6 +44,7 @@ fun homeState(
             move = firstFigureMove(
                 orderedRunningEntries(known).map { (entry, _) -> figureMove(entry.move) },
             ),
+            color = workout.color,
         )
     },
     programs = programs.map { program ->

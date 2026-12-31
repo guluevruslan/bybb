@@ -9,6 +9,8 @@ import kotlin.math.pow
 @JvmInline
 value class ProgramColor(val rgb: Int) {
     companion object {
+        val WHITE: ProgramColor = ProgramColor(0xFFFFFF)
+
         val MAIN: List<ProgramColor> = listOf(
             0x1F3FD6,
             0xC4232A,

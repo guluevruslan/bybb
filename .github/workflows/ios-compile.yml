@@ -1,0 +1,79 @@
+# Compiles the Kotlin sources for iOS on Linux: a compiler error is found without waiting for a Mac.
+# Linking, tests and the start on a simulator need macOS, see ios.yml.
+name: iOS compile
+
+on:
+  push:
+    branches:
+      - main
+      - "ios/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
+      - name: Compile for iOS
+        shell: bash
+        run: |
+          set -o pipefail
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew -Pios=true \
+            -Pkotlin.native.enableKlibsCrossCompilation=true "-Dorg.gradle.jvmargs=-Xmx4g" \
+            :ui:compileKotlinIosArm64 \
+            :ui:compileKotlinIosSimulatorArm64 \
+            :core:compileTestKotlinIosSimulatorArm64 \
+            :data:compileTestKotlinIosSimulatorArm64 \
+            --continue 2>&1 | tee ios.log
+          # A task that is off on this machine is skipped without an error: look at the results.
+          for module in core data ui; do
+            for target in iosArm64 iosSimulatorArm64; do
+              classes="$module/build/classes/kotlin/$target/main"
+              size="$(du -sk "$classes" 2>/dev/null | cut -f1 || true)"
+              if [ "${size:-0}" -lt 50 ]; then
+                echo "error: $module was not compiled for $target" | tee -a ios.log
+                exit 1
+              fi
+              echo "::notice title=$module $target::$size KB"
+            done
+          done
+
+      - name: Report compiler errors
+        if: failure()
+        shell: bash
+        run: |
+          {
+            grep -E '^e: |^error:|FAILED|SKIPPED' ios.log | sort -u | head -n 60 || true
+            grep -F -A 25 '* What went wrong:' ios.log || true
+          } | head -n 100 | while IFS= read -r line; do
+            line="${line//%/%25}"
+            line="${line//$'\r'/%0D}"
+            line="${line//$'\n'/%0A}"
+            echo "::error::$line"
+          done

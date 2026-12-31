@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
@@ -42,6 +45,11 @@ class PrivacyScreenshotTest {
         ),
     ) {
         PrivacyContent()
+    }
+
+    @Test
+    fun privacyIosRu() = screenshots(name = "privacy-ios-ru", screens = listOf(TestScreen.NORMAL)) {
+        CompositionLocalProvider(LocalPhoneSystem provides PhoneSystem.IOS) { PrivacyContent() }
     }
 
     @Test

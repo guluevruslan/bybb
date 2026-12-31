@@ -317,7 +317,8 @@ Proposed, to be confirmed on the mockups:
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
   the picture. Creating a program: name, color and exercises. The name
   is typed right in the coloured card, there is no separate field. Later (minor): choosing the picture of
-  the program; the person can choose its picture, by default it is the figure of its first exercise. The program color marks its workouts in the calendar.
+  the program; the person can choose its picture, by default it is the figure of its first exercise. The program color marks its workouts in the calendar
+  and fills the card of the workout in progress and the top of the screens for logging a set and an activity.
   Coming days of a schedule are shown in the same color, but pale; a missed day stays empty.
   Every marked day is a ring with the number in the middle, divided by the colors of its workouts; planned ones are pale
   arcs. A tap on a day with several finished workouts opens their list.
@@ -499,6 +500,10 @@ Only small corrections are expected from here.
 Headings and large numbers: Sofia Sans Extra Condensed 800. Text: Onest. Both are under the SIL Open Font License and are
 bundled with the app. Touch targets are at least 44 dp. The accents come from the colors of weight plates.
 
+The original Sofia Sans shows Bulgarian letter forms by default and the Russian ones only for text marked as Russian, which
+does not work on every system. The bundled file is changed so that the Russian forms are the default. After an update of the
+font run `docs/fonts/russian-letters.py` on the new file.
+
 | Role | Light | Dark |
 |---|---|---|
 | Background | `#FFFFFF` | `#121315` |
@@ -541,8 +546,8 @@ Later: an animation, for example at launch, in which the letters turn back and l
 - Package root `io.github.guluevruslan.bybb`, then `.core`, `.data`, `.ui`, `.app`.
 - `core`, `data` and `ui` always have the `jvm` target. It is used for development: Compose Desktop and bundled SQLite
   have Linux ARM64 builds, so these modules, UI tests and screenshots are meant to run on the Raspberry Pi. T1 proves this.
-- The `android` target and the `app` module are enabled only when `ANDROID_HOME` is set, that is in CI. iOS targets are
-  added when iOS work starts; until then common code must not use JVM or Android APIs.
+- The `android` target and the `app` module are enabled only when `ANDROID_HOME` is set, that is in CI. iOS targets
+  exist only with `-Pios=true`. Common code does not use JVM or Android APIs. The plan for iOS is in [IOS.md](IOS.md).
 - Versions: Kotlin 2.5.0, Gradle 9.9.4, AGP 9.5.3, KSP 2.3.16, Compose Multiplatform 1.13.0, coroutines 1.11.0,
   kotlinx-datetime 0.9.1, Room 3.0.3 (`androidx.room3`), bundled SQLite 2.7.1.
 

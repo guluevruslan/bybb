@@ -66,7 +66,7 @@ fun activityState(
         name = entry.name(language),
         move = figureMove(entry.move),
         last = lastText,
-        header = ActivityHeader(workout.name, workout.startedAt),
+        header = ActivityHeader(workout.name, workout.startedAt, workout.color),
         timer = item.activity,
         plannedMinutes = item.plannedMinutes,
     )

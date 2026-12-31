@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.log
 
 import androidx.compose.runtime.Composable
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -62,6 +63,13 @@ class LogScreenshotTest {
         prepSeconds = prepSeconds,
         showWarmUp = showWarmUp,
     )
+
+    @Test
+    fun logHasTheColorOfItsProgram() = ProgramColor.MAIN.drop(1).forEachIndexed { index, color ->
+        screenshots("log-color-${index + 2}-ru", screens = listOf(TestScreen.PHONE360, TestScreen.NORMAL_DARK)) {
+            LogScreenshotContent(state = logState(startedAt = startedAt, color = color), now = { nowAt })
+        }
+    }
 
     @Composable
     private fun Content(state: LogState) {

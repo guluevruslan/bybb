@@ -12,6 +12,10 @@ local.properties
 .idea/
 *.iml
 
+# Made by XcodeGen from iosApp/project.yml
+iosApp/*.xcodeproj/
+iosApp/bybb/Info.plist
+
 # Local agent workflow files
 /CLAUDE.md
 /REVIEW.md

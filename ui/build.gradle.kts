@@ -28,8 +28,14 @@ kotlin {
     jvm()
 
     if (ios) {
-        iosArm64()
-        iosSimulatorArm64()
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+            // The Xcode project in iosApp embeds this framework.
+            target.binaries.framework {
+                baseName = "BybbUi"
+                isStatic = true
+                binaryOption("bundleId", "io.github.guluevruslan.bybb.ui")
+            }
+        }
     }
 
     if (hasAndroid) {
@@ -59,6 +65,11 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+        if (ios) {
+            iosMain.dependencies {
+                implementation(libs.navigationevent.compose)
+            }
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))

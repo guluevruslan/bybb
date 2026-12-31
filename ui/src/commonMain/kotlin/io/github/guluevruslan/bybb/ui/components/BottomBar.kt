@@ -7,21 +7,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -46,7 +52,7 @@ fun BottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 14.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = bottomGap()),
         ) {
             BottomTab(
                 label = stringResource(Res.string.menu),
@@ -66,6 +72,16 @@ fun BottomBar(
             }
         }
     }
+}
+
+/**
+ * The space under the labels. The system leaves a high strip for the home indicator of an
+ * iPhone, so nothing is added there; an iPhone with a home button has no such strip.
+ */
+@Composable
+private fun bottomGap(): Dp {
+    val strip = WindowInsets.navigationBars.getBottom(LocalDensity.current) > 0
+    return if (strip && LocalPhoneSystem.current == PhoneSystem.IOS) 0.dp else 14.dp
 }
 
 @Composable

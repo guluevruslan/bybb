@@ -31,7 +31,6 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.feedback_address
-import io.github.guluevruslan.bybb.ui.generated.resources.feedback_android
 import io.github.guluevruslan.bybb.ui.generated.resources.feedback_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.feedback_github
 import io.github.guluevruslan.bybb.ui.generated.resources.feedback_github_sub
@@ -108,7 +107,7 @@ fun FeedbackScreen(
                 value = info.phone,
             )
             FeedbackInfoRow(
-                title = stringResource(Res.string.feedback_android),
+                title = info.systemName,
                 value = info.system,
                 last = true,
             )

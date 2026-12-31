@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.common.workoutColors
 import io.github.guluevruslan.bybb.ui.components.ActionTile
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
@@ -81,16 +82,6 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
-
-private val RunningFigureColors: FigureColors = run {
-    val palette = coreFigureColors(ProgramColor(0x1F3FD6))
-    FigureColors(
-        body = palette.body.toColor(),
-        far = palette.far.toColor(),
-        accent = palette.accent.toColor(),
-        plate = palette.plate.toColor(),
-    )
-}
 
 private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
 
@@ -176,13 +167,13 @@ fun HomeScreen(
 
 @Composable
 private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
-    val colors = BybbTheme.colors
+    val colors = workoutColors(workout.color)
     val typography = BybbTheme.typography
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(colors.primaryFill)
+            .background(colors.fill)
             .clickable(role = Role.Button, onClick = onResume)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -204,7 +195,7 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
                         fontSize = 16.sp,
                         lineHeight = 21.6.sp,
                     ),
-                    color = Color.White,
+                    color = colors.text,
                 )
                 Text(
                     text = workout.name,
@@ -214,7 +205,7 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
                         fontSize = 48.sp,
                         lineHeight = 45.6.sp,
                     ),
-                    color = Color.White,
+                    color = colors.text,
                 )
                 Text(
                     text = stringResource(Res.string.done_count, workout.done, workout.total),
@@ -224,12 +215,12 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
                         fontSize = 15.sp,
                         lineHeight = 20.sp,
                     ),
-                    color = Color.White,
+                    color = colors.text,
                 )
             }
             Figure(
                 move = workout.move,
-                colors = RunningFigureColors,
+                colors = colors.figure,
                 animated = true,
                 modifier = Modifier.size(136.dp),
             )
@@ -239,7 +230,7 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White),
+                .background(colors.text),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -251,7 +242,7 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
                     fontSize = 17.sp,
                     lineHeight = 23.sp,
                 ),
-                color = Color(0xFF1F3FD6),
+                color = colors.fill,
                 textAlign = TextAlign.Center,
             )
         }

@@ -96,6 +96,64 @@ fun intakeRemindersDue(
 }
 
 /**
+ * A reminder of the future. [repeat] is true when it only repeats an earlier reminder of
+ * the slot; the first reminder of an item and the end of a snooze are not repeats.
+ */
+data class IntakeReminderAhead(val reminder: SlotReminder, val repeat: Boolean)
+
+/**
+ * All reminders after [now] of the slots from yesterday to [lastDay], as if nothing more
+ * gets marked, sorted by their moment and then by slot. For a system that cannot wake the
+ * app and needs its notifications planned ahead. Repeats are listed only for slots up to
+ * [lastRepeatDay], because they can be as many as 96 a day. The lines are those the
+ * reminder shows at its moment: the unmarked ones whose first reminder has come.
+ * [records] must cover yesterday and all later days.
+ */
+fun intakeRemindersAhead(
+    items: List<IntakeItem>,
+    records: List<IntakeRecord>,
+    settings: IntakeReminderSettings,
+    snoozes: List<IntakeSnooze>,
+    now: Instant,
+    zone: TimeZone,
+    lastDay: LocalDate,
+    lastRepeatDay: LocalDate,
+): List<IntakeReminderAhead> {
+    if (!settings.on) return emptyList()
+    val result = mutableListOf<IntakeReminderAhead>()
+    var day = now.toLocalDateTime(zone).date.minus(DatePeriod(days = 1))
+    while (day <= lastDay) {
+        val byTime = intakeDay(items, records, day, day)
+            .filter { line -> line.item.reminder.on && isUnmarked(line) }
+            .groupBy { it.time }
+        for ((time, lines) in byTime) {
+            val slot = IntakeSlot(day, time)
+            val until = snoozeUntil(slot, snoozes)
+            val firsts = lines.associateWith { line -> line.item.firstReminderMoment(slot, zone) }
+            val main = (firsts.values + listOfNotNull(until)).filter { it > now }.toSet()
+            val repeats = if (day <= lastRepeatDay) {
+                lines.flatMap { line -> lineMoments(line, slot, settings, until, zone) }
+                    .filter { it > now && it !in main }
+                    .toSet()
+            } else {
+                emptySet()
+            }
+            for (at in main + repeats) {
+                val shown = lines.filter { line -> firsts.getValue(line) <= at }
+                if (shown.isEmpty()) continue
+                result += IntakeReminderAhead(SlotReminder(slot, shown, at), repeat = at !in main)
+            }
+        }
+        day = day.plus(DatePeriod(days = 1))
+    }
+    return result.sortedWith(
+        compareBy<IntakeReminderAhead> { it.reminder.at }
+            .thenBy { it.reminder.slot.day }
+            .thenBy { it.reminder.slot.time },
+    )
+}
+
+/**
  * The earliest reminder moment after [now], or null when there is none. [records] must
  * cover yesterday..tomorrow.
  */

@@ -45,6 +45,8 @@ import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.color.figureColors
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.history.YearMonth
@@ -95,6 +97,8 @@ import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
+import io.github.guluevruslan.bybb.ui.common.LocalPhoneSystem
+import io.github.guluevruslan.bybb.ui.common.PhoneSystem
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.common.settleWait
@@ -210,6 +214,7 @@ import io.github.guluevruslan.bybb.ui.past.EditPastPage
 import io.github.guluevruslan.bybb.ui.past.PastEditController
 import io.github.guluevruslan.bybb.ui.picker.PickerHost
 import io.github.guluevruslan.bybb.ui.picker.PickerOwner
+import io.github.guluevruslan.bybb.ui.privacy.PRIVACY_IOS_URL
 import io.github.guluevruslan.bybb.ui.privacy.PRIVACY_URL
 import io.github.guluevruslan.bybb.ui.privacy.PrivacyScreen
 import io.github.guluevruslan.bybb.ui.program.ProgramPages
@@ -276,6 +281,8 @@ fun BybbApp(
     notificationsEnabled: Boolean = false,
     onNotificationSettings: () -> Unit = {},
     onSystemNotificationSettings: () -> Unit = {},
+    /** Whether the phone lets the person choose exact alarms; iOS is always exact. */
+    exactTimeChoice: Boolean = true,
     exactAlarmsAllowed: Boolean = true,
     onExactAlarmSettings: () -> Unit = {},
     now: () -> Instant,
@@ -520,6 +527,9 @@ fun BybbApp(
             }
             val workoutReady = workoutLoaded.value
             val currentWorkout = workoutValue.value
+            val workoutColor = currentWorkout?.color
+            val workoutTopIsLight = workoutColor != null && figureColors(workoutColor).text != ProgramColor.WHITE
+            SideEffect { state.workoutTopIsLight = workoutTopIsLight }
 
             val notificationConfirmedState = remember(notifications) {
                 mutableStateOf(NotificationSettings())
@@ -1644,11 +1654,14 @@ fun BybbApp(
                                     }
 
                                     AppScreen.Privacy -> {
+                                        val ios = LocalPhoneSystem.current == PhoneSystem.IOS
                                         PrivacyScreen(
                                             backTitle = originTitle(state.originOf(AppScreen.Privacy)),
                                             onBack = state::back,
                                             onOpenBrowser = {
-                                                val opened = feedbackActions.openLink(PRIVACY_URL)
+                                                val opened = feedbackActions.openLink(
+                                                    if (ios) PRIVACY_IOS_URL else PRIVACY_URL,
+                                                )
                                                 if (!opened) showMessage(feedbackLinkFailed)
                                                 opened
                                             },
@@ -1671,6 +1684,7 @@ fun BybbApp(
                                             shownNotifications = shownNotifications,
                                             onNotificationSettings = onNotificationSettings,
                                             onSystemNotificationSettings = onSystemNotificationSettings,
+                                            exactTimeChoice = exactTimeChoice,
                                             exactAlarmsAllowed = exactAlarmsAllowed,
                                             onExactAlarmSettings = onExactAlarmSettings,
                                             onChange = { next -> notificationsChange(next) },

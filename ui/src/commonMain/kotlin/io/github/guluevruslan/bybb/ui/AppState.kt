@@ -178,6 +178,10 @@ class AppState internal constructor(
             (screen == AppScreen.Food && food.canGoBack()) ||
             (screen == AppScreen.Intakes && intake.canGoBack())
 
+    /** The program of the workout in progress has a light color, so the top of its screens needs dark system icons. */
+    var workoutTopIsLight by mutableStateOf(false)
+        internal set
+
     var colorSheet by mutableStateOf(colorSheet)
 
     var query by mutableStateOf(query)

@@ -297,11 +297,11 @@ class MainActivity : ComponentActivity() {
                 ThemeChoice.DARK -> true
             }
             val view = LocalView.current
-            val lightStatusBars = state.screen != AppScreen.Card &&
-                state.screen != AppScreen.Log &&
-                state.screen != AppScreen.Activity &&
-                state.screen != AppScreen.Summary &&
-                !dark
+            val lightStatusBars = when (state.screen) {
+                AppScreen.Log, AppScreen.Activity -> state.workoutTopIsLight
+                AppScreen.Card, AppScreen.Summary -> false
+                else -> !dark
+            }
             val lightNavigationBars = !dark
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)

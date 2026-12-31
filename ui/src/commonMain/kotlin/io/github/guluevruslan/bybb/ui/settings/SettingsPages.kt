@@ -28,6 +28,7 @@ internal fun SettingsPages(
     shownNotifications: NotificationSettings,
     onNotificationSettings: () -> Unit,
     onSystemNotificationSettings: () -> Unit,
+    exactTimeChoice: Boolean,
     exactAlarmsAllowed: Boolean,
     onExactAlarmSettings: () -> Unit,
     onChange: (NotificationSettings) -> Unit,
@@ -163,6 +164,7 @@ internal fun SettingsPages(
                     )
                 },
                 onMode = onMode,
+                exactTimeChoice = exactTimeChoice,
                 exactAlarmsAllowed = exactAlarmsAllowed,
                 onExactTime = { on ->
                     onChange(shownNotifications.copy(exactTime = on))

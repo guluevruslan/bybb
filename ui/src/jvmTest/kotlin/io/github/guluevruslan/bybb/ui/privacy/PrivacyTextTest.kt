@@ -38,6 +38,10 @@ class PrivacyTextTest {
         "privacy_contact",
     )
 
+    private val iosKeys = keys
+        .filterNot { it in ANDROID_ONLY }
+        .map { if (it in WITH_IOS_TEXT) "${it}_ios" else it }
+
     @Test
     fun englishResourcesMatchDocs() {
         assertEquals(
@@ -52,6 +56,22 @@ class PrivacyTextTest {
             normalizedDoc("ru"),
             keys.map { normalize(resources("values-ru").getValue(it)) },
         )
+    }
+
+    @Test
+    fun iosResourcesMatchDocs() {
+        for ((folder, language) in listOf("values" to "en", "values-ru" to "ru")) {
+            val strings = resources(folder)
+            assertEquals(
+                normalizedDoc(language, "PRIVACY_IOS.md"),
+                iosKeys.map { normalize(strings.getValue(it)) },
+            )
+            for (key in iosKeys) {
+                val text = strings.getValue(key)
+                assertFalse("Android" in text, "$folder $key names Android")
+                assertFalse('\u2014' in text || '\u2013' in text, "$folder $key has a long dash")
+            }
+        }
     }
 
     @Test
@@ -71,6 +91,7 @@ class PrivacyTextTest {
     @Test
     fun urlIsThePublishedPage() {
         assertEquals("https://guluevruslan.github.io/bybb/PRIVACY.html", PRIVACY_URL)
+        assertEquals("https://guluevruslan.github.io/bybb/PRIVACY_IOS.html", PRIVACY_IOS_URL)
     }
 
     @Test
@@ -85,13 +106,13 @@ class PrivacyTextTest {
         assertEquals("Конфиденциальность", ru.getValue("menu_privacy"))
     }
 
-    private fun normalizedDoc(language: String): List<String> {
-        val file = listOf(File("docs/PRIVACY.md"), File("../docs/PRIVACY.md"))
+    private fun normalizedDoc(language: String, name: String = "PRIVACY.md"): List<String> {
+        val file = listOf(File("docs/$name"), File("../docs/$name"))
             .firstOrNull { it.isFile }
-            ?: error("Missing docs/PRIVACY.md")
+            ?: error("Missing docs/$name")
         val text = file.readText(Charsets.UTF_8)
         val separator = text.lines().indexOfFirst { it.trim() == "---" }
-        check(separator > 0) { "docs/PRIVACY.md has no language separator" }
+        check(separator > 0) { "docs/$name has no language separator" }
         val lines = if (language == "en") {
             text.lines().subList(0, separator)
         } else {
@@ -160,4 +181,21 @@ class PrivacyTextTest {
         .replace("&quot;", "\"")
         .replace("&apos;", "'")
         .replace("\\'", "'")
+
+    private companion object {
+        val ANDROID_ONLY = setOf(
+            "privacy_perm_alarms",
+            "privacy_perm_foreground",
+            "privacy_perm_reboot",
+            "privacy_perm_vibration",
+        )
+        val WITH_IOS_TEXT = setOf(
+            "privacy_intro",
+            "privacy_lead",
+            "privacy_backup_system",
+            "privacy_perm_biometric",
+            "privacy_feedback_body",
+            "privacy_delete_body",
+        )
+    }
 }
