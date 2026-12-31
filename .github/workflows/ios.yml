@@ -97,7 +97,7 @@ jobs:
               grep -F -A 25 '* What went wrong:' xcode.log || true
             fi
             if [ -f ios-smoke.log ]; then
-              tail -n 40 ios-smoke.log
+              tail -n 110 ios-smoke.log
             fi
             for xml in core/build/test-results/iosSimulatorArm64Test/TEST-*.xml data/build/test-results/iosSimulatorArm64Test/TEST-*.xml; do
               if [ -f "$xml" ]; then
