@@ -499,6 +499,10 @@ Only small corrections are expected from here.
 Headings and large numbers: Sofia Sans Extra Condensed 800. Text: Onest. Both are under the SIL Open Font License and are
 bundled with the app. Touch targets are at least 44 dp. The accents come from the colors of weight plates.
 
+The original Sofia Sans shows Bulgarian letter forms by default and the Russian ones only for text marked as Russian, which
+does not work on every system. The bundled file is changed so that the Russian forms are the default. After an update of the
+font run `docs/fonts/russian-letters.py` on the new file.
+
 | Role | Light | Dark |
 |---|---|---|
 | Background | `#FFFFFF` | `#121315` |
