@@ -91,6 +91,8 @@ compares the two. The app makes the plan again at every start, after every chang
 - The bottom bar adds no space of its own above the home indicator.
 - The clock and the battery follow the top of the screen, not the theme of the phone. SwiftUI does not pass this wish of an inner
   controller to the system, so the shell is made with UIKit.
+  iOS keeps the class of the window delegate between starts: an app that changes it (SwiftUI to UIKit) stops when it is hidden
+  until its saved window state is removed. Do not change `SceneDelegate` after the release without a check of an update.
 - The swipe from the left edge does the same as the back button of Android; the screen changes at the end of the swipe.
 - The privacy policy has its own texts and page, [PRIVACY_IOS.md](PRIVACY_IOS.md); a test compares the page with the app.
 
